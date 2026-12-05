@@ -20,6 +20,9 @@ import com.example.jira.enums.PermissionName;
 import com.example.jira.ultils.SecurityUtils;
 import com.example.jira.exception.NotFoundException;
 import com.example.jira.exception.ConflictException;
+import com.example.jira.exception.ProjectKeyConflictException;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -67,7 +70,7 @@ public class ProjectServiceImpl implements ProjectService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mã dự án cần từ 1 đến 10 ký tự");
         String key = request.getProjectKey().trim();
         if(projectRepository.existsByProjectKey(key)){
-            throw new ConflictException("Khóa dự án đã tồn tại!");
+            throw new ProjectKeyConflictException();
         }
         // Mã role cố định do seed cung cấp; thiếu cấu hình thì dừng, không lưu một project không có thành viên chủ.
         var manager=roles.findByRoleName("PROJECT_MANAGER").orElseThrow(()->new ConflictException("Chưa có vai trò PROJECT_MANAGER"));
@@ -79,7 +82,18 @@ public class ProjectServiceImpl implements ProjectService {
         project.setCreatedAt(LocalDateTime.now());
 
         project.setLead(user);
-        projectRepository.saveAndFlush(project);
+        try {
+            projectRepository.saveAndFlush(project);
+        } catch (DataIntegrityViolationException exception) {
+            // Hai người dùng có thể vượt qua bước kiểm tra trước khi một giao dịch kịp lưu mã.
+            if (exception.getCause() instanceof ConstraintViolationException violation
+                    && "23505".equals(violation.getSQLState())
+                    && ("uk97v6ngaptdltge07sckno1fba".equals(violation.getConstraintName())
+                        || "projects_project_key_key".equals(violation.getConstraintName()))) {
+                throw new ProjectKeyConflictException();
+            }
+            throw exception;
+        }
         // projectId vừa sinh và userId từ JWT tạo đúng membership chủ, không cấp role toàn hệ thống.
         var membership=new com.example.jira.entity.ProjectMember();
         membership.setId(new com.example.jira.entity.ProjectMemberId(project.getProjectId(),userId));

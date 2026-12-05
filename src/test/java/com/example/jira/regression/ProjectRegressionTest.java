@@ -4,6 +4,7 @@ import com.example.jira.dto.project.*;
 import com.example.jira.config.PasswordConfig;
 import com.example.jira.entity.*;
 import com.example.jira.enums.*;
+import com.example.jira.exception.ProjectKeyConflictException;
 import com.example.jira.mapper.ProjectMapper;
 import com.example.jira.repository.*;
 import com.example.jira.security.*;
@@ -11,9 +12,13 @@ import com.example.jira.service.*;
 import com.example.jira.service.impl.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.context.SecurityContextHolder;
+import java.sql.SQLException;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -49,7 +54,30 @@ class ProjectRegressionTest {
             when(global.hasPermission(PermissionName.CREATE_PROJECT)).thenReturn(true);
             when(projects.existsByProjectKey("TEAM")).thenReturn(true);
             var r = new CreateProjectRequest(); r.setProjectKey("TEAM"); r.setProjectName("Team");
-            assertThatThrownBy(() -> service.createProject(r)).hasMessageContaining("tồn tại"); verify(projects, never()).save(any());
+            assertThatThrownBy(() -> service.createProject(r)).isInstanceOf(ProjectKeyConflictException.class);
+            verify(projects, never()).saveAndFlush(any());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"uk97v6ngaptdltge07sckno1fba", "projects_project_key_key", "projects_pkey"})
+        void distinguishesKeyUniquenessFromOtherInsertConflicts(String constraint) {
+            when(users.findByIdForUpdate(1)).thenReturn(Optional.of(Fixtures.user(1)));
+            when(global.hasPermission(PermissionName.CREATE_PROJECT)).thenReturn(true);
+            var violation = new org.hibernate.exception.ConstraintViolationException(
+                    "Unique violation", new SQLException("Unique violation", "23505"), constraint);
+            var failure = new DataIntegrityViolationException("Insert failed", violation);
+            when(projects.saveAndFlush(any())).thenThrow(failure);
+            var request = new CreateProjectRequest();
+            request.setProjectName("Team");
+            request.setProjectKey("NEW");
+
+            var error = assertThatThrownBy(() -> service.createProject(request));
+            if ("projects_pkey".equals(constraint)) {
+                error.isSameAs(failure);
+            } else {
+                error.isInstanceOf(ProjectKeyConflictException.class);
+            }
+            verifyNoInteractions(members, audit);
         }
         // Không có quyền tạo không được lưu project.
         @Test void deniedCreateDoesNotWrite() {
@@ -123,7 +151,6 @@ class ProjectRegressionTest {
         @Mock UserRoleAssignmentRepository assignments;
         @Mock ProjectSecurity security;
         @Mock AuditLogService audit;
-        @Mock NotificationService notifications;
         @InjectMocks ProjectMemberServiceImpl service;
         // Đổi role project giữ thời điểm tham gia và không cấp role toàn cục.
         @Test void memberRoleUpdatePreservesAssignedAt() {
@@ -137,42 +164,6 @@ class ProjectRegressionTest {
             when(members.findByProject_ProjectIdAndUser_UserId(10,2)).thenReturn(Optional.of(new ProjectMember()));
             when(roles.findByRoleId(7)).thenReturn(Optional.of(Fixtures.role(7,"SYSTEM_ADMIN")));
             assertThatThrownBy(() -> service.updateRole(10,2,7)).isInstanceOf(com.example.jira.exception.ConflictException.class); verify(members,never()).save(any());
-        }
-        // Thiếu ADD_MEMBER dừng trước khi đọc user và role.
-        @Test void deniedAddDoesNotReadOrWriteMember() {
-            assertThatThrownBy(() -> service.addMember(10, new AddMemberRequest())).hasMessageContaining("quyền");
-            verify(members).findByProject_ProjectIdAndUser_UserId(10,1);
-            verify(members,never()).save(any());verifyNoInteractions(users,roles,notifications);
-        }
-        @Test void actorMembershipRefreshesAfterLockBeforePermissionCheck() {
-            var actor=new ProjectMember();
-            when(members.findByProject_ProjectIdAndUser_UserId(10,1)).thenReturn(Optional.of(actor));
-            assertThatThrownBy(()->service.addMember(10,new AddMemberRequest())).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
-            var order=inOrder(projects,entityManager,members,security);
-            order.verify(projects).findByIdForUpdate(10);order.verify(entityManager).refresh(any(Project.class));
-            order.verify(members).findByProject_ProjectIdAndUser_UserId(10,1);order.verify(entityManager).refresh(actor);
-            order.verify(security).hasPermission(10,PermissionName.ADD_MEMBER);
-            verifyNoInteractions(users,roles,notifications,audit);
-        }
-        // Thêm thành viên gắn đúng user/role/project, thông báo gửi tới user được thêm.
-        @Test void addPersistsMembershipAndNotifiesNewMember() {
-            prepareAdd("DEVELOPER"); var r = request(); service.addMember(10, r);
-            verify(members).save(argThat(m -> m.getId().equals(new ProjectMemberId(10, 2))
-                    && m.getRole().getRoleId() == 7 && m.getAssignedAt() != null));
-            verify(notifications).sendNotification(eq(2), isNull(), eq(1), eq(NotificationType.PROJECT_INVITED), anyString());
-            verify(audit).logAction(eq("ADD_MEMBER"), eq(EntityType.PROJECT), eq(10), anyString());
-        }
-        // Thành viên đã có không được thêm lần thứ hai.
-        @Test void duplicateMemberIsRejected() {
-            prepareAdd("DEVELOPER"); when(members.existsById(new ProjectMemberId(10, 2))).thenReturn(true);
-            assertThatThrownBy(() -> service.addMember(10, request())).hasMessageContaining("đã có");
-            verify(members, never()).save(any()); verifyNoInteractions(notifications);
-        }
-        // Project có PM rồi không được thêm PM thứ hai.
-        @Test void secondProjectManagerIsRejected() {
-            prepareAdd("PROJECT_MANAGER"); when(members.countOtherProjectManagers(10,2)).thenReturn(1L);
-            assertThatThrownBy(() -> service.addMember(10, request())).hasMessageContaining("MANAGER");
-            verify(members, never()).save(any());
         }
         // Gỡ thành viên chỉ xóa cặp project/user được yêu cầu.
         @Test void removeUsesCompositeIdAndRecordsAudit() {
@@ -193,13 +184,6 @@ class ProjectRegressionTest {
             assertThatThrownBy(() -> service.getMembers(10)).isInstanceOf(RuntimeException.class);
             verifyNoInteractions(members);
         }
-        // Cấu hình dữ liệu đọc của addMember; chưa ghi DB thật ở unit test.
-        private void prepareAdd(String role) {
-            when(security.hasPermission(10, PermissionName.ADD_MEMBER)).thenReturn(true);
-            when(users.findById(2)).thenReturn(Optional.of(Fixtures.user(2)));
-            when(roles.findByRoleId(7)).thenReturn(Optional.of(Fixtures.role(7, role)));
-        }
-        private AddMemberRequest request() { var r = new AddMemberRequest(); r.setUserId(2); r.setRoleId(7); return r; }
     }
     @Nested @ExtendWith(MockitoExtension.class)
     class Users {

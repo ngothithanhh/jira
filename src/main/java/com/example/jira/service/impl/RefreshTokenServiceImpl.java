@@ -71,6 +71,7 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     }
     @Override
     public RefreshToken createRefreshToken(User user){
+        LocalDateTime now = LocalDateTime.now();
         RefreshToken token = new RefreshToken();
 
         token.setUser(user);
@@ -78,8 +79,9 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
         token.setJti(UUID.randomUUID().toString());
         token.setFamilyId(UUID.randomUUID().toString());
 
-        token.setCreatedAt(LocalDateTime.now());
-        token.setExpiresAt(LocalDateTime.now().plusDays(REFRESH_TOKEN_EXP_DAYS));
+        token.setCreatedAt(now);
+        token.setUpdatedAt(now);
+        token.setExpiresAt(now.plusDays(REFRESH_TOKEN_EXP_DAYS));
 
         token.setRevoked(false);
 
@@ -98,15 +100,19 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
             throw new RuntimeException("Refresh token expired");
         }
 
-        token.setLastUsedAt(LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
+        token.setLastUsedAt(now);
+        token.setUpdatedAt(now);
 
         return refreshTokenRepository.save(token);
     }
 
     @Override
     public RefreshToken rotateRefreshToken(RefreshToken oldToken){
+        LocalDateTime now = LocalDateTime.now();
         oldToken.setRevoked(true);
-        oldToken.setRevokedAt(LocalDateTime.now());
+        oldToken.setRevokedAt(now);
+        oldToken.setUpdatedAt(now);
 
         refreshTokenRepository.save(oldToken);
 
@@ -118,8 +124,9 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
 
         newToken.setFamilyId(oldToken.getFamilyId());
 
-        newToken.setCreatedAt(LocalDateTime.now());
-        newToken.setExpiresAt(LocalDateTime.now().plusDays(7));
+        newToken.setCreatedAt(now);
+        newToken.setUpdatedAt(now);
+        newToken.setExpiresAt(now.plusDays(REFRESH_TOKEN_EXP_DAYS));
 
         newToken.setRevoked(false);
 
@@ -129,8 +136,10 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
 
     @Override
     public void revokeToken(RefreshToken token){
+        LocalDateTime now = LocalDateTime.now();
         token.setRevoked(true);
-        token.setRevokedAt(LocalDateTime.now());
+        token.setRevokedAt(now);
+        token.setUpdatedAt(now);
 
         refreshTokenRepository.save(token);
 
@@ -140,9 +149,11 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     public void revokeFamily(String familyId){
 
         List<RefreshToken> tokens = refreshTokenRepository.findByFamilyId(familyId);
+        LocalDateTime now = LocalDateTime.now();
         for(RefreshToken token : tokens){
             token.setRevoked(true);
-            token.setRevokedAt(LocalDateTime.now());
+            token.setRevokedAt(now);
+            token.setUpdatedAt(now);
 
         }
         refreshTokenRepository.saveAll(tokens);
