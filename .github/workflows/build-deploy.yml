@@ -31,6 +31,7 @@ jobs:
           mkdir release
           cp backend/deploy/*.sh backend/deploy/*.yml backend/deploy/*.conf backend/deploy/production.env.example release/
           cp backend/deploy/seed-demo.cjs backend/deploy/README.md release/
+          cp backend/deploy/scrum.logrotate release/
           cp -r backend/scripts/migrations release/migrations
           printf 'BACKEND_SHA=%s\nFRONTEND_SHA=%s\nRELEASE=%s\n' "$GITHUB_SHA" "$(git -C frontend rev-parse HEAD)" "$release" > release/release.txt
           docker save "scrum-backend:$release" "scrum-frontend:$release" | gzip -1 > release/scrum-images.tar.gz

@@ -29,6 +29,8 @@ Nginx chuyển toàn bộ request tới `127.0.0.1:13130` → Next BFF → BE pr
 
 `APP_ORIGIN` và `APP_PUBLIC_BASE_URL` đều là `https://scrum.vteach.site`. Next cấp cookie Secure/HttpOnly. Nginx ghi đè XFF bằng `$remote_addr`; BFF chỉ chuyển một IP hợp lệ khi `TRUST_PROXY_HEADERS=true`; Spring nhận forwarded header trên mạng private để giới hạn OTP theo IP. Nếu thêm CDN/proxy trước Nginx, phải thiết kế lại danh sách proxy tin cậy, không tự tin header từ Internet.
 
+aaPanel trên VPS bật proxy cache chung ở `http{}`. Site Scrum phải có `proxy_cache off`, bypass/no-cache riêng để tránh HTML/RSC cũ sau khi thay image và không cache BFF có phiên. Không purge cache chung của các app khác. Cài `scrum.logrotate` riêng cho access/error log Scrum; sau rotate chỉ reopen log Nginx.
+
 ## Kiểm thử sau deploy
 
 - HTTPS đúng domain; đăng nhập/refresh/logout, admin bị khóa, project scope, BFF foreign-Origin bị chặn.
