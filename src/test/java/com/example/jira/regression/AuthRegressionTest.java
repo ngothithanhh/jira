@@ -93,6 +93,9 @@ class AuthRegressionTest {
             when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
             var result = service.consumeAndRotate("old"); assertThat(result.error()).isNull();
             assertThat(old.isRevoked()).isTrue(); assertThat(result.token().getFamilyId()).isEqualTo("A");
+            assertThat(result.token().getCreatedAt()).isNotNull();
+            assertThat(result.token().getUpdatedAt()).isEqualTo(result.token().getCreatedAt());
+            assertThat(old.getUpdatedAt()).isEqualTo(old.getRevokedAt());
         }
         // Lượt thứ hai dùng token cũ trả lỗi sau khi thu hồi các token cùng family.
         @Test void atomicReuseCommitsFamilyRevocationResult() {
@@ -111,6 +114,8 @@ class AuthRegressionTest {
             assertThat(t.getUser()).isSameAs(u); assertThat(t.getTokenValue()).isNotBlank();
             assertThat(t.getFamilyId()).isNotBlank(); assertThat(t.getJti()).isNotBlank();
             assertThat(t.isRevoked()).isFalse(); assertThat(t.getExpiresAt()).isAfter(before.plusDays(6));
+            assertThat(t.getCreatedAt()).isNotNull();
+            assertThat(t.getUpdatedAt()).isEqualTo(t.getCreatedAt());
         }
         // Không tìm thấy token phải dừng, không lưu bản ghi thay thế.
         @Test void missingTokenIsRejected() {

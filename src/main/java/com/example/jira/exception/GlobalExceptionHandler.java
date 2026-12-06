@@ -60,6 +60,12 @@ public class GlobalExceptionHandler {
                 .body(ApiError.of(HttpStatus.CONFLICT, exception.getMessage()));
     }
 
+    @ExceptionHandler(ProjectKeyConflictException.class)
+    public ResponseEntity<ApiError> projectKeyConflict(ProjectKeyConflictException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiError.of(HttpStatus.CONFLICT, exception.getMessage(), "PROJECT_KEY_EXISTS"));
+    }
+
     /** DB vẫn có thể chặn trùng/FK sau bước kiểm tra; giấu nội dung SQL và trả 409 để client tải lại. */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> dataConflict(DataIntegrityViolationException exception) {

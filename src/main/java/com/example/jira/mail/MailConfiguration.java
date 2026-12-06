@@ -1,11 +1,13 @@
 package com.example.jira.mail;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.nio.file.Path;
@@ -24,14 +26,18 @@ class MailConfiguration {
 
     /** Chỉ dựng worker khi provider được chọn có cấu hình gửi hợp lệ. */
     @Bean
-    MailSender outboxMailSender(ObjectMapper json, @Value("${app.mail.provider:gmail-api}") String provider,
-                          @Value("${app.mail.sender-address:}") String sender,
+    MailSender outboxMailSender(ObjectMapper json, ObjectProvider<JavaMailSender> javaMailSender,
+                          @Value("${app.mail.provider:smtp}") String provider,
+                          @Value("${app.mail.sender-address:${spring.mail.username:}}") String sender,
                           @Value("${app.mail.sender-name:Jira}") String name,
                           @Value("${app.gmail.token-file:}") String tokenFile,
                           @Value("${BREVO_API_KEY:}") String brevoKey,
                           @Value("${BREVO_SENDER_EMAIL:}") String brevoSender,
                           @Value("${BREVO_SENDER_NAME:Jira}") String brevoName) {
         return switch (provider) {
+            case "smtp" -> new SmtpMailSender(javaMailSender.getIfAvailable(() -> {
+                throw new IllegalArgumentException("Thiếu cấu hình spring.mail.host cho SMTP");
+            }), sender, name);
             case "brevo" -> new BrevoMailSender(brevoKey, brevoSender, brevoName, json);
             case "gmail-api" -> {
                 if (tokenFile.isBlank()) throw new IllegalArgumentException("Thiếu cấu hình Gmail API");

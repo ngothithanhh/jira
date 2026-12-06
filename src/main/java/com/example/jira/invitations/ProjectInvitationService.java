@@ -75,6 +75,7 @@ public class ProjectInvitationService {
     private final ObjectProvider<MailOutbox> outbox;
     private final VerificationSecrets secrets;
     @Value("${app.public-base-url:${APP_PUBLIC_BASE_URL:}}") private String publicBase;
+    @Value("${app.invitations.allow-lan-http:false}") private boolean allowLanHttp;
 
     /** Hai đường create cùng giữ khóa project và qua một nghiệp vụ. Compatibility không ghi membership. */
     @Transactional
@@ -171,8 +172,7 @@ public class ProjectInvitationService {
     public View preview(UUID id, UserPrincipal actor, boolean link, String token) {
         User user = current(actor, false);
         var invite = find(projectId(id), id, false);
-        checkRecipient(invite, user);
-        checkProof(invite, link, token);
+        checkRecipientAccess(invite, user, link, token);
         return view(invite, false, Instant.now());
     }
 
@@ -183,9 +183,7 @@ public class ProjectInvitationService {
         Project project = lockProject(projectId);
         User user = current(actor, true);
         var invite = find(projectId, id, true);
-        checkRecipient(invite, user);
-        checkProof(invite, link, token);
-        if (user.getEmailVerifiedAt() == null) throw new Rejected(403, "EMAIL_VERIFICATION_REQUIRED");
+        checkRecipientAccess(invite, user, link, token);
         if (accept && invite.state() == State.ACCEPTED) return success(200, view(invite, false, Instant.now()));
         if (!accept && invite.state() == State.DECLINED) return success(204, null);
         Instant now = Instant.now();
@@ -231,16 +229,20 @@ public class ProjectInvitationService {
         log("INVITE_" + state.name(), invite.projectId(), invite.id());
     }
 
-    private void checkRecipient(Invitation invite, User user) {
+    private void checkRecipientAccess(Invitation invite, User user, boolean link, String token) {
+        Integer userId = user.getUserId();
         if (!invite.email().equals(store.emailKey(user.getEmail()))
-                || (invite.state() == State.ACCEPTED && !Integer.valueOf(user.getUserId()).equals(invite.acceptedUserId()))) {
+                || (invite.invitedUserId() != null && !userId.equals(invite.invitedUserId()))
+                || (invite.state() == State.ACCEPTED && !userId.equals(invite.acceptedUserId()))) {
             throw new Rejected(403, "WRONG_ACCOUNT");
         }
-    }
-
-    private void checkProof(Invitation invite, boolean link, String token) {
         if (link && (token == null || !token.matches("[A-Za-z0-9_-]{43}")
                 || !MessageDigest.isEqual(invite.tokenHash(), digest(token)))) throw new Rejected(410, "LINK_INVALID");
+        // Nếu chưa có tài khoản khi gửi, người nhận cần chứng minh sở hữu địa chỉ đã được mời.
+        if (!link && invite.invitedUserId() == null && user.getEmailVerifiedAt() == null
+                && invite.state() != State.ACCEPTED) {
+            throw new Rejected(403, "INVITATION_LINK_REQUIRED");
+        }
     }
 
     private Project lockProject(int id) {
@@ -306,9 +308,11 @@ public class ProjectInvitationService {
             URI uri = URI.create(publicBase);
             String host = uri.getHost();
             boolean loopback = "127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host) || "[::1]".equals(host);
+            boolean privateLan = allowLanHttp && host != null
+                    && host.matches("(?:10\\.\\d{1,3}\\.|172\\.(?:1[6-9]|2\\d|3[01])\\.|192\\.168\\.)\\d{1,3}\\.\\d{1,3}");
             if (host != null && uri.getUserInfo() == null && uri.getFragment() == null && uri.getQuery() == null
                     && (uri.getPath().isEmpty() || "/".equals(uri.getPath()))
-                    && ("https".equals(uri.getScheme()) || (loopback && "http".equals(uri.getScheme())))) {
+                    && ("https".equals(uri.getScheme()) || ((loopback || privateLan) && "http".equals(uri.getScheme())))) {
                 return publicBase.replaceFirst("/$", "");
             }
         } catch (IllegalArgumentException ignored) { }

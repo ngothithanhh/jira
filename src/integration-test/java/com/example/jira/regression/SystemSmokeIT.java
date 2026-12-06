@@ -59,6 +59,11 @@ class SystemSmokeIT {
         String token=login(admin.getEmail(),"smoke-password");
         JsonNode project=call("POST","/api/projects/create",token,Map.of("projectName","Smoke","projectKey","SMOKE","description","HTTP test"),200); int projectId=project.path("projectId").asInt();
         assertThat(projectId).isPositive();
+        JsonNode duplicate=call("POST","/api/projects/create",token,Map.of("projectName","Another name","projectKey","SMOKE"),409);
+        assertThat(duplicate.path("code").asText()).isEqualTo("PROJECT_KEY_EXISTS");
+        JsonNode differentKey=call("POST","/api/projects/create",token,Map.of("projectName","Smoke","projectKey","SMOKE2"),200);
+        assertThat(differentKey.path("projectId").asInt()).isPositive().isNotEqualTo(projectId);
+        call("DELETE","/api/projects/"+differentKey.path("projectId").asInt(),token,null,200);
         JsonNode type=call("POST","/api/issue-types",token,Map.of("typeName","Smoke Task"),200);
         int typeId=type.path("issueTypeId").asInt(); assertThat(typeId).isPositive();
         call("POST","/api/projects/"+projectId+"/issue-types/"+typeId,token,null,200);

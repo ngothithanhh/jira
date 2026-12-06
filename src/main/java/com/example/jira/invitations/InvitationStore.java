@@ -16,7 +16,7 @@ import java.util.UUID;
 class InvitationStore {
     enum State { PENDING, ACCEPTED, DECLINED, REVOKED, EXPIRED }
 
-    record Invitation(UUID id, int projectId, Integer inviterId, String email, int roleId, State state,
+    record Invitation(UUID id, int projectId, Integer inviterId, Integer invitedUserId, String email, int roleId, State state,
                       byte[] tokenHash, int generation, Instant expiresAt, Instant resendAfter,
                       Instant createdAt, Integer acceptedUserId, String projectName, String projectKey,
                       String roleName, String inviterName, String deliveryState, String deliveryError) {
@@ -37,7 +37,8 @@ class InvitationStore {
             """;
     private static final RowMapper<Invitation> MAP = (rs, row) -> new Invitation(
             rs.getObject("invitation_id", UUID.class), rs.getInt("project_id"), rs.getObject("inviter_user_id", Integer.class),
-            rs.getString("email_normalized"), rs.getInt("role_id"), State.valueOf(rs.getString("state")),
+            rs.getObject("invited_user_id", Integer.class), rs.getString("email_normalized"), rs.getInt("role_id"),
+            State.valueOf(rs.getString("state")),
             rs.getBytes("token_hash"), rs.getInt("generation"), instant(rs.getObject("expires_at", OffsetDateTime.class)),
             instant(rs.getObject("resend_after", OffsetDateTime.class)), instant(rs.getObject("created_at", OffsetDateTime.class)),
             rs.getObject("accepted_user_id", Integer.class), rs.getString("project_name"), rs.getString("project_key"),
@@ -72,9 +73,10 @@ class InvitationStore {
 
     List<Invitation> forRecipient(String email, int userId, int offset, int limit) {
         return db.query(SELECT + """
-                 WHERE i.email_normalized=? AND (i.state<>'ACCEPTED' OR i.accepted_user_id=?)
+                 WHERE i.email_normalized=? AND (i.invited_user_id IS NULL OR i.invited_user_id=?)
+                 AND (i.state<>'ACCEPTED' OR i.accepted_user_id=?)
                  ORDER BY i.created_at DESC,i.invitation_id DESC LIMIT ? OFFSET ?
-                """, MAP, email, userId, limit, offset);
+                """, MAP, email, userId, userId, limit, offset);
     }
 
     void insert(UUID id, int projectId, int inviter, Integer invited, String email, int roleId, byte[] tokenHash,

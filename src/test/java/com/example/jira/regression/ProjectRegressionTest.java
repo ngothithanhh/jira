@@ -4,6 +4,7 @@ import com.example.jira.dto.project.*;
 import com.example.jira.config.PasswordConfig;
 import com.example.jira.entity.*;
 import com.example.jira.enums.*;
+import com.example.jira.exception.ProjectKeyConflictException;
 import com.example.jira.mapper.ProjectMapper;
 import com.example.jira.repository.*;
 import com.example.jira.security.*;
@@ -11,9 +12,13 @@ import com.example.jira.service.*;
 import com.example.jira.service.impl.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.context.SecurityContextHolder;
+import java.sql.SQLException;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -49,7 +54,30 @@ class ProjectRegressionTest {
             when(global.hasPermission(PermissionName.CREATE_PROJECT)).thenReturn(true);
             when(projects.existsByProjectKey("TEAM")).thenReturn(true);
             var r = new CreateProjectRequest(); r.setProjectKey("TEAM"); r.setProjectName("Team");
-            assertThatThrownBy(() -> service.createProject(r)).hasMessageContaining("tồn tại"); verify(projects, never()).save(any());
+            assertThatThrownBy(() -> service.createProject(r)).isInstanceOf(ProjectKeyConflictException.class);
+            verify(projects, never()).saveAndFlush(any());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"uk97v6ngaptdltge07sckno1fba", "projects_project_key_key", "projects_pkey"})
+        void distinguishesKeyUniquenessFromOtherInsertConflicts(String constraint) {
+            when(users.findByIdForUpdate(1)).thenReturn(Optional.of(Fixtures.user(1)));
+            when(global.hasPermission(PermissionName.CREATE_PROJECT)).thenReturn(true);
+            var violation = new org.hibernate.exception.ConstraintViolationException(
+                    "Unique violation", new SQLException("Unique violation", "23505"), constraint);
+            var failure = new DataIntegrityViolationException("Insert failed", violation);
+            when(projects.saveAndFlush(any())).thenThrow(failure);
+            var request = new CreateProjectRequest();
+            request.setProjectName("Team");
+            request.setProjectKey("NEW");
+
+            var error = assertThatThrownBy(() -> service.createProject(request));
+            if ("projects_pkey".equals(constraint)) {
+                error.isSameAs(failure);
+            } else {
+                error.isInstanceOf(ProjectKeyConflictException.class);
+            }
+            verifyNoInteractions(members, audit);
         }
         // Không có quyền tạo không được lưu project.
         @Test void deniedCreateDoesNotWrite() {
