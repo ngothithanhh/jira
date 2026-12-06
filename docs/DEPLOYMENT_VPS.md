@@ -35,6 +35,7 @@ Admin mặc định `admin@jira.com` bị khóa ngay trước lần BE boot đ�
 - `.env.production` trong `/opt/scrum` quyền 600, thư mục cha quyền 700.
 - `APP_ORIGIN` và public URL đều `https://scrum.vteach.site`; toàn bộ request vào Next BFF, không proxy `/api` trực tiếp sang Spring.
 - Theo yêu cầu chủ sở hữu, cả ba container có `HostConfig.Memory=0`; không đặt trần heap/Metaspace Java hoặc heap Node bằng cấu hình deploy. CPU, pool kết nối, thread và xoay vòng log vẫn được cấu hình riêng.
+- Cả ba container dùng restart policy `unless-stopped`, đã kiểm bằng Docker inspect. Chưa reboot VPS để kiểm thử vì máy còn chạy các ứng dụng khác.
 - VPS dùng chung khoảng 3,8 GiB RAM, không có swap. Đây là lựa chọn demo được chủ sở hữu chấp thuận, không phải kết quả benchmark hay bảo đảm đủ tài nguyên khi tải tăng.
 - Gmail SMTP đã bật với auth/STARTTLS. Khóa JWT, mã hóa outbox và HMAC xác minh được tạo riêng, không dùng khóa local cũ.
 - SSL cấp riêng cho Scrum, lịch gia hạn Certbot và hook `/etc/letsencrypt/renewal-hooks/deploy/scrum-nginx.sh`; hook chỉ reload khi chứng chỉ Scrum được gia hạn và `nginx -t` thành công.
