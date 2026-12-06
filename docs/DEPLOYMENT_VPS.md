@@ -48,12 +48,12 @@ Admin mặc định `admin@jira.com` bị khóa ngay trước lần BE boot đ�
 | FE unit/contract/model | 182/182 pass |
 | Linux production build | Pass, gồm kiểm root HTML/CSS |
 | Migration Linux trên VPS | 000–015 thành công; chạy lại không lỗi, checksum/ledger được giữ |
-| Chromium qua domain HTTPS | 14 checks pass; không có uncaught page errors |
+| Chromium qua domain HTTPS | 14 checks pass; không có uncaught page errors; lượt cuối qua DNS mặc định, không ghim IP |
 | Tạo issue từ UI | Lưu và đọc lại đúng DB; issue test và các tài nguyên con đã cleanup |
 | Comment và attachment | Ghi/đọc comment; upload, tải byte nội dung và xóa attachment PostgreSQL local qua BFF thật |
 | Board/báo cáo | Đúng 4 cột map status/thứ tự; render card sprint ACTIVE; API summary, burndown, velocity có snapshot |
 | Quyền | User ngoài SHOP chỉ thấy TEAM; đọc SHOP và admin overview trả 403 |
-| Xác thực | Cookie Secure/HttpOnly, foreign Origin bị chặn, refresh rotation và logout thành công |
+| Xác thực | Cookie Secure/HttpOnly, foreign Origin bị chặn; kiểm giá trị cookie refresh đã đổi sau refresh, logout thành công |
 | Audit và quản trị | Overview, ma trận quyền, audit toàn hệ thống và theo project đọc thành công |
 | Notification | Developer có notification phân công thật |
 | IP qua proxy | Request VERIFY với proof ngẫu nhiên không gửi email; HMAC rate-limit DB khớp IP thật ở log Nginx và không khớp XFF giả |
@@ -85,4 +85,4 @@ Backup đã tạo trước sửa FE: `/opt/scrum/backups/seeded-before-fe-rebuil
 
 Sau smoke test có bản backup sạch và manifest của bản đang chạy. Trước cập nhật sau phải backup DB cùng file env/manifest. Không dùng `down -v`, không restore sang DB của app khác. Nếu schema tương thích chỉ thay tag BE/FE; nếu không phải phục hồi riêng DB Scrum cùng phiên bản tương ứng.
 
-Log và screenshot trên máy triển khai nằm trong `outputs/deploy-scrum/`, có file private riêng nên không commit cả thư mục. Browser suite có thể chạy lại bằng `tests/production-deploy.browser.cjs` trong repo FE với credential/state được chỉ định rõ. DNS mới có thể còn negative cache cục bộ; test đã ghim IP đúng bản ghi công khai nhưng vẫn kiểm chứng chỉ/SNI HTTPS, không tắt kiểm TLS.
+Log và screenshot trên máy triển khai nằm trong `outputs/deploy-scrum/`, có file private riêng nên không commit cả thư mục. Browser suite có thể chạy lại bằng `tests/production-deploy.browser.cjs` trong repo FE với credential/state được chỉ định rõ. Lượt đầu ghim IP vì negative cache DNS cục bộ, vẫn kiểm chứng chỉ/SNI HTTPS; lượt cuối đã qua DNS mặc định mà không cần ghim IP hoặc tắt kiểm TLS.
