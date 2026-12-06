@@ -1,5 +1,7 @@
 # Đối chiếu 19 nhóm chức năng backend
 
+> Bản dưới đây là ảnh chụp hiện trạng ngày 12/11/2026. Đánh giá FE–BE mới nhất sau khi merge PR ngày 06/12/2026 ở [INTEGRATION_AUDIT_2026_12_06.md](INTEGRATION_AUDIT_2026_12_06.md).
+
 Cập nhật ngày 12/11/2026. Đây là tình trạng mã nguồn và kiểm thử trong checkout backend; không phải xác nhận đã deploy hoặc đã hoàn thiện frontend.
 
 | # | Nhóm chức năng đã chốt | Phạm vi hiện có | Bằng chứng/giới hạn chính |
