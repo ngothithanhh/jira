@@ -16,8 +16,6 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
     command: [postgres, -c, shared_buffers=32MB, -c, max_connections=20, -c, work_mem=1MB, -c, maintenance_work_mem=16MB]
-    mem_limit: 128m
-    memswap_limit: 128m
     cpus: 0.35
     logging: *logging
     healthcheck:
@@ -37,7 +35,6 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?required}
       DB_DDL_MODE: validate
       JWT_SECRET: ${JWT_SECRET:?required}
-      JAVA_TOOL_OPTIONS: -Xms48m -Xmx128m -XX:+UseSerialGC -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=16m -Xss256k
       SERVER_TOMCAT_THREADS_MAX: "16"
       SERVER_TOMCAT_THREADS_MIN_SPARE: "2"
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "4"
@@ -58,8 +55,6 @@ services:
       MAIL_ENCRYPTION_KEY: ${MAIL_ENCRYPTION_KEY:?required}
       VERIFICATION_HMAC_KEY: ${VERIFICATION_HMAC_KEY:?required}
       TZ: Asia/Ho_Chi_Minh
-    mem_limit: 320m
-    memswap_limit: 320m
     cpus: 0.75
     logging: *logging
     healthcheck:
@@ -78,12 +73,9 @@ services:
       APP_ORIGIN: https://scrum.vteach.site
       BACKEND_API_URL: http://backend:8080/api
       TRUST_PROXY_HEADERS: "true"
-      NODE_OPTIONS: --max-old-space-size=80
       TZ: Asia/Ho_Chi_Minh
     ports:
       - "127.0.0.1:13130:3000"
-    mem_limit: 128m
-    memswap_limit: 128m
     cpus: 0.35
     logging: *logging
     healthcheck:
