@@ -1,0 +1,95 @@
+name: scrum-prod
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: scrum_prod
+      POSTGRES_USER: scrum_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?required}
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    command: [postgres, -c, shared_buffers=32MB, -c, max_connections=20, -c, work_mem=1MB, -c, maintenance_work_mem=16MB]
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.35
+    logging: *logging
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U scrum_owner -d scrum_prod"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+  backend:
+    image: ${BACKEND_IMAGE:?required}
+    restart: "on-failure:3"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/scrum_prod
+      DB_USER: scrum_app
+      DB_PASSWORD: ${DB_PASSWORD:?required}
+      DB_DDL_MODE: validate
+      JWT_SECRET: ${JWT_SECRET:?required}
+      JAVA_TOOL_OPTIONS: -Xms48m -Xmx128m -XX:+UseSerialGC -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=16m -Xss256k
+      SERVER_TOMCAT_THREADS_MAX: "16"
+      SERVER_TOMCAT_THREADS_MIN_SPARE: "2"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "4"
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "1"
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SPRING_JPA_SHOW_SQL: "false"
+      APP_PUBLIC_BASE_URL: https://scrum.vteach.site
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_PROVIDER: smtp
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: "587"
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      SMTP_AUTH: "true"
+      SMTP_STARTTLS: "true"
+      MAIL_SENDER_ADDRESS: ${MAIL_USERNAME:-}
+      MAIL_SENDER_NAME: Hệ thống quản lý dự án
+      MAIL_ENCRYPTION_KEY: ${MAIL_ENCRYPTION_KEY:?required}
+      VERIFICATION_HMAC_KEY: ${VERIFICATION_HMAC_KEY:?required}
+      TZ: Asia/Ho_Chi_Minh
+    mem_limit: 320m
+    memswap_limit: 320m
+    cpus: 0.75
+    logging: *logging
+    healthcheck:
+      test: [CMD-SHELL, "bash -c 'echo > /dev/tcp/127.0.0.1/8080'"]
+      interval: 15s
+      timeout: 4s
+      start_period: 120s
+      retries: 5
+  frontend:
+    image: ${FRONTEND_IMAGE:?required}
+    restart: "on-failure:3"
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      APP_ORIGIN: https://scrum.vteach.site
+      BACKEND_API_URL: http://backend:8080/api
+      TRUST_PROXY_HEADERS: "true"
+      NODE_OPTIONS: --max-old-space-size=80
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:13130:3000"
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.35
+    logging: *logging
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/app/sign-in').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+volumes:
+  postgres-data:

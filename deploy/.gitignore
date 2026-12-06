@@ -1,0 +1,5 @@
+.env.production
+*.local.*
+backups/
+images/
+seed-state.json

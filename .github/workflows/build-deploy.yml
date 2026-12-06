@@ -1,0 +1,40 @@
+name: Build isolated Scrum release
+on:
+  push:
+    branches: [feat/backend-integration]
+    paths: [Dockerfile, .dockerignore, 'deploy/**', '.github/workflows/build-deploy.yml']
+permissions:
+  contents: read
+concurrency:
+  group: scrum-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: backend
+      - uses: actions/checkout@v4
+        with:
+          repository: ngothithanhh/jira_fe
+          ref: feat/backlog-ui-review
+          path: frontend
+      - name: Build Linux images outside the production VPS
+        shell: bash
+        run: |
+          set -euo pipefail
+          release="${GITHUB_SHA:0:12}"
+          docker build -t "scrum-backend:$release" backend
+          docker build -t "scrum-frontend:$release" frontend
+          mkdir release
+          printf 'BACKEND_SHA=%s\nFRONTEND_SHA=%s\nRELEASE=%s\n' "$GITHUB_SHA" "$(git -C frontend rev-parse HEAD)" "$release" > release/release.txt
+          docker save "scrum-backend:$release" "scrum-frontend:$release" | gzip -1 > release/scrum-images.tar.gz
+          sha256sum release/scrum-images.tar.gz > release/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scrum-linux-release
+          path: release/
+          retention-days: 3
+          compression-level: 0
