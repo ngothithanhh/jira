@@ -1,0 +1,21 @@
+{
+  "$kind": "http-request",
+  "name": "Backlog to active",
+  "order": 2000,
+  "url": "{{base_url}}/projects/{{project_id}}/issues/{{issue_id}}/sprint-move",
+  "method": "POST",
+  "body": {
+    "type": "json",
+    "content": "{\"sourceSprintId\": null, \"targetSprintId\": {{active_id}}}"
+  },
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "scripts": [
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 204',()=>pm.response.to.have.status(204));\n"
+    }
+  ]
+}

@@ -81,6 +81,19 @@ public class ProjectSecurity {
     }
 
     /**
+     * Dùng sau khi caller giữ khóa hàng projects, trước ghi thay đổi sprint.
+     * project là đúng hàng đã khóa; EntityManager là persistence context của transaction đang chạy.
+     * Làm mới lead và membership của actor từ JWT như luồng đổi thành viên hiện có: query thường có thể trả entity role cũ.
+     * Role đã đổi/gỡ trong lúc chờ khóa phải được nhìn thấy trước kiểm quyền lại. Chỉ refresh/đọc, thiếu quyền trả403.
+     */
+    public void requirePermissionAfterProjectLock(Project project,PermissionName permission,jakarta.persistence.EntityManager entityManager) {
+        entityManager.refresh(project);
+        int actorId=globalSecurity.currentUserId();
+        projectMemberRepository.findByProject_ProjectIdAndUser_UserId(project.getProjectId(),actorId).ifPresent(entityManager::refresh);
+        requirePermission(project.getProjectId(),permission);
+    }
+
+    /**
      * Dùng trước gán/gỡ/đổi issue type mặc định; projectId là ID projects từ path.
      * Lead/admin dùng lại hasPermission; thành viên cần MANAGE_BOARD hoặc UPDATE_PROJECT trên đúng project.
      * Không đủ quyền thì 403 trước mọi thay đổi project_issue_types; không cấp quyền cấu hình issue type toàn cục.

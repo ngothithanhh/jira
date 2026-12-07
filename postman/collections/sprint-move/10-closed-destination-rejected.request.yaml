@@ -1,0 +1,21 @@
+{
+  "$kind": "http-request",
+  "name": "Closed destination rejected",
+  "order": 10000,
+  "url": "{{base_url}}/projects/{{project_id}}/issues/{{issue_id}}/sprint-move",
+  "method": "POST",
+  "body": {
+    "type": "json",
+    "content": "{\"sourceSprintId\": null, \"targetSprintId\": {{closed_id}}}"
+  },
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "scripts": [
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 409',()=>pm.response.to.have.status(409));\n"
+    }
+  ]
+}

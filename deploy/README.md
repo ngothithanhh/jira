@@ -46,8 +46,12 @@ aaPanel trên VPS bật proxy cache chung ở `http{}`. Site Scrum phải có `p
 
 Bộ demo VietMart/OpsHub và quy trình chuyển sang DB riêng `scrum_demo_v2`: xem [demo-v2/README.md](demo-v2/README.md). `APP_DB_NAME` chỉ chọn DB cho backend, mặc định `scrum_prod`; không đổi DB khởi tạo của PostgreSQL hoặc tự di chuyển dữ liệu.
 
-Trước mỗi lần nâng cấp, lưu manifest/image ID hiện tại, `.env.production` quyền 600 và `pg_dump -Fc` của **scrum_prod** trong `/opt/scrum/backups`; kiểm archive có thể đọc. Giữ ít nhất bản ngay trước khi nâng cấp. Backup DB chứa cả attachment local và lịch sử; không đưa lên Git.
+Trước mỗi lần nâng cấp, lưu manifest/image ID hiện tại, `.env.production` quyền 600 và `pg_dump -Fc` của DB backend đang kết nối (hiện là **scrum_demo_v2**, đối chiếu `DB_URL` trước backup) trong `/opt/scrum/backups`; kiểm archive có thể đọc. Giữ ít nhất bản ngay trước khi nâng cấp. Backup DB chứa cả attachment local và lịch sử; không đưa lên Git.
 
 Nếu BE/FE lỗi mà schema tương thích, sửa hai image tag về bản cũ rồi `up -d backend frontend` trong project scrum-prod. Không chạy song song hai bộ BE khi thiếu RAM. Nếu migration không tương thích, giữ bản backup hiện tại, dừng riêng BE/FE, phục hồi DB Scrum từ bản trước nâng cấp rồi chạy đúng image tương ứng. Không tự chạy down migration hoặc restore sang DB khác.
 
 Nếu triển khai đầu lỗi, giữ DB/log để kiểm tra, cho riêng site Scrum trả bảo trì và dừng container BE/FE của Scrum. Không dùng `down -v`. Chỉ phục hồi file site Scrum từ backup, `nginx -t` rồi reload; các site cũ giữ nguyên.
+
+## Phát hành hộp xác nhận chuyển sprint
+
+Theo [hợp đồng chuyển sprint](../docs/SPRINT_MOVE_CONFIRMATION.md), phát hành BE có endpoint atomic trước FE hoặc cùng cửa sổ bảo trì riêng site Scrum. Không cần migration; giữ DB, mail và các biến môi trường khác. Chỉ đổi hai image BE/FE, kiểm image ID thực chạy, health, private API và trang đăng nhập trước mở proxy. Trên QA riêng đã kiểm rollback, tranh khóa và thu hồi quyền; trên VPS chỉ kiểm đọc/mở hộp rồi Hủy, không chuyển task demo tự động.

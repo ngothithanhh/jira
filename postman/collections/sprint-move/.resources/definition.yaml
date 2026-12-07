@@ -1,0 +1,14 @@
+{
+  "$kind": "collection",
+  "name": "Atomic sprint move QA",
+  "description": "Mutates isolated QA only. Private environment provides logins and fixture IDs. Never point QA collection at production.",
+  "auth": {
+    "type": "bearer",
+    "credentials": [
+      {
+        "key": "token",
+        "value": "{{token}}"
+      }
+    ]
+  }
+}

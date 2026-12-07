@@ -20,6 +20,8 @@ public interface SprintIssueRepository extends JpaRepository<SprintIssue, Sprint
             """)
     List<SprintIssue> findBacklog(@org.springframework.data.repository.query.Param("sprintId") int sprintId);
     List<SprintIssue> findBySprint_SprintId(int sprintId);
+    // Caller giữ khóa project; chỉ đọc liên kết mở của đúng issue, không lấy lịch sử CLOSED làm nguồn hiện tại.
+    List<SprintIssue> findByIssue_IssueIdAndSprint_StateIn(int issueId,Collection<SprintState> states);
     void deleteBySprint_SprintIdAndIssue_IssueId(int sprintId, int issueId);
 
     // Tra issue ở sprint mở khác; bỏ qua sprint hiện tại/nguồn và lịch sử CLOSED.

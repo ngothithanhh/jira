@@ -1,7 +1,9 @@
 localResources:
   collections:
     - ../postman/collections/picker-lookups
+    - ../postman/collections/sprint-move
   specs:
     - ../postman/specs/picker-lookups.openapi.json
+    - ../postman/specs/sprint-move.openapi.json
 workspace:
   id: ''

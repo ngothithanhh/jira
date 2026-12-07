@@ -1,0 +1,110 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Atomic sprint move",
+    "version": "1.0.0",
+    "description": "One transaction for expected source to target. Existing add/remove APIs remain compatible."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8086/api"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/projects/{projectId}/issues/{issueId}/sprint-move": {
+      "post": {
+        "operationId": "moveIssueSprint",
+        "summary": "Move one issue after confirmation",
+        "description": "Requires MANAGE_SPRINT. projectId/issueId and nonnull sprint IDs must refer to the same project. Source/target null means backlog; both fields must be present. Source must equal the current OPEN membership. CLOSED links are preserved. Locks project, changes membership/rank, audit and ACTIVE snapshots in one transaction. No automatic retry on an ambiguous response.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "in": "path",
+            "name": "issueId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sourceSprintId",
+                  "targetSprintId"
+                ],
+                "properties": {
+                  "sourceSprintId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647,
+                    "nullable": true
+                  },
+                  "targetSprintId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647,
+                    "nullable": true
+                  }
+                }
+              },
+              "example": {
+                "sourceSprintId": 4,
+                "targetSprintId": 5
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Moved, committed once; no body"
+          },
+          "400": {
+            "description": "Malformed request, same source/target or different projects"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "MANAGE_SPRINT denied"
+          },
+          "404": {
+            "description": "Project, issue or sprint does not exist"
+          },
+          "409": {
+            "description": "Source changed, invalid OPEN membership, or sprint CLOSED"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

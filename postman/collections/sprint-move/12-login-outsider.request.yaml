@@ -1,0 +1,24 @@
+{
+  "$kind": "http-request",
+  "name": "Login outsider",
+  "order": 12000,
+  "url": "{{base_url}}/auth/login",
+  "method": "POST",
+  "body": {
+    "type": "json",
+    "content": "{\"email\": \"{{outsider_email}}\", \"password\": \"{{outsider_password}}\"}"
+  },
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "scripts": [
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\npm.collectionVariables.set('token',pm.response.json().token);"
+    }
+  ],
+  "auth": {
+    "type": "noauth"
+  }
+}

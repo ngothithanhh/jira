@@ -1,0 +1,24 @@
+{
+  "$kind": "http-request",
+  "name": "Login owner",
+  "order": 1000,
+  "url": "{{base_url}}/auth/login",
+  "method": "POST",
+  "body": {
+    "type": "json",
+    "content": "{\"email\": \"{{pm_email}}\", \"password\": \"{{pm_password}}\"}"
+  },
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "scripts": [
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\npm.collectionVariables.set('token',pm.response.json().token);"
+    }
+  ],
+  "auth": {
+    "type": "noauth"
+  }
+}

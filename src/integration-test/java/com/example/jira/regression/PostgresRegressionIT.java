@@ -497,6 +497,90 @@ class PostgresRegressionIT {
         }
     }
 
+    // Atomic move giữ lịch sử CLOSED, chụp scope mới và audit; commitment lúc start không bị tính lại.
+    @Test void atomicSprintMovePreservesHistoryAndMetrics() {
+        var item=persistedIssue();item.setStoryPoints(5);item=issues.saveAndFlush(item);
+        var history=persistedSprint(SprintState.CLOSED);var active=persistedSprint(SprintState.FUTURE);var target=persistedSprint(SprintState.FUTURE);
+        saveLink(history,item);saveLink(active,item);when(security.hasPermission(eq(project.getProjectId()),any())).thenReturn(true);
+        sprintService.startSprint(active.getSprintId());
+        sprintService.moveIssue(project.getProjectId(),item.getIssueId(),active.getSprintId(),target.getSprintId());
+        assertThat(backlog.existsById(new SprintIssueId(history.getSprintId(),item.getIssueId()))).isTrue();
+        assertThat(backlog.existsById(new SprintIssueId(active.getSprintId(),item.getIssueId()))).isFalse();
+        assertThat(backlog.existsById(new SprintIssueId(target.getSprintId(),item.getIssueId()))).isTrue();
+        var metric=metricRows.findBySprint_SprintId(active.getSprintId()).orElseThrow();
+        assertThat(metric.getCommittedPoints()).isEqualTo(5);assertThat(metric.getLastTotal()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from audit_logs where action='MOVE_SPRINT_ISSUE'",Integer.class)).isEqualTo(1);
+        sprintService.moveIssue(project.getProjectId(),item.getIssueId(),target.getSprintId(),null);
+        assertThat(backlog.findByIssue_IssueIdAndSprint_StateIn(item.getIssueId(),List.of(SprintState.ACTIVE,SprintState.FUTURE))).isEmpty();
+    }
+    // Lỗi ở cuối transaction phải phục hồi cả nguồn, đích, rank, audit và điểm báo cáo; không để task rơi về backlog.
+    @Test void atomicSprintMoveRollsBackWhenFinalMetricsFails() {
+        var item=persistedIssue();var source=persistedSprint(SprintState.ACTIVE);var target=persistedSprint(SprintState.FUTURE);saveLink(source,item);
+        when(security.hasPermission(eq(project.getProjectId()),any())).thenReturn(true);
+        var broken=mock(SprintMetricsService.class);doThrow(new IllegalStateException("metric write failure")).when(broken).captureActiveProject(project.getProjectId());
+        Object service=AopTestUtils.getUltimateTargetObject(sprintService);ReflectionTestUtils.setField(service,"metrics",broken);
+        try{assertThatThrownBy(()->sprintService.moveIssue(project.getProjectId(),item.getIssueId(),source.getSprintId(),target.getSprintId())).hasMessageContaining("metric write failure");}
+        finally{ReflectionTestUtils.setField(service,"metrics",metricService);}
+        assertThat(backlog.existsById(new SprintIssueId(source.getSprintId(),item.getIssueId()))).isTrue();
+        assertThat(backlog.existsById(new SprintIssueId(target.getSprintId(),item.getIssueId()))).isFalse();
+        assertThat(jdbc.queryForObject("select count(*) from audit_logs where action='MOVE_SPRINT_ISSUE'",Integer.class)).isZero();
+        assertThat(metricRows.findBySprint_SprintId(source.getSprintId())).isEmpty();
+    }
+    // Quyền cũ đã nằm trong persistence context; transaction khác thu hồi trước khi move lấy khóa thì phải trả403.
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"role","remove"})
+    void atomicMoveRechecksRevokedMembershipWithManagedRole(String operation) {
+        var oldRole=roleRows.saveAndFlush(Fixtures.role(0,"SCRUM_MASTER"));
+        var deniedRole=roleRows.saveAndFlush(Fixtures.role(0,"DEVELOPER"));
+        int permissionId=jdbc.queryForObject("insert into permissions(permission_name) values ('MANAGE_SPRINT') returning permission_id",Integer.class);
+        jdbc.update("insert into role_permissions(role_id,permission_id) values (?,?)",oldRole.getRoleId(),permissionId);
+        project.setLead(null);project=projects.saveAndFlush(project);
+        var membership=new ProjectMember();membership.setId(new ProjectMemberId(project.getProjectId(),caller.getUserId()));membership.setProject(project);membership.setUser(caller);membership.setRole(oldRole);members.saveAndFlush(membership);
+        var item=persistedIssue();var source=persistedSprint(SprintState.ACTIVE);var target=persistedSprint(SprintState.FUTURE);saveLink(source,item);
+        int projectId=project.getProjectId(),actorId=caller.getUserId(),issueId=item.getIssueId(),sourceId=source.getSprintId(),targetId=target.getSprintId();
+        var realSecurity=new ProjectSecurity(members,permissionLinks,projects,new com.example.jira.security.GlobalSecurity(roleAssignments));
+        Object service=AopTestUtils.getUltimateTargetObject(sprintService);ReflectionTestUtils.setField(service,"projectSecurity",realSecurity);
+        try{new TransactionTemplate(manager).execute(outer->{
+            assertThat(realSecurity.hasPermission(projectId,PermissionName.MANAGE_SPRINT)).isTrue();
+            var revoke=new TransactionTemplate(manager);revoke.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            revoke.execute(other->{if(operation.equals("role"))jdbc.update("update project_members set role_id=? where project_id=? and user_id=?",deniedRole.getRoleId(),projectId,actorId);
+                else jdbc.update("delete from project_members where project_id=? and user_id=?",projectId,actorId);return null;});
+            assertThatThrownBy(()->sprintService.moveIssue(projectId,issueId,sourceId,targetId)).satisfies(error->{
+                if(error instanceof org.springframework.web.server.ResponseStatusException response)assertThat(response.getStatusCode().value()).isEqualTo(403);
+                else assertThat(error).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+            });
+            outer.setRollbackOnly();return null;
+        });}finally{ReflectionTestUtils.setField(service,"projectSecurity",security);}
+        assertThat(backlog.existsById(new SprintIssueId(sourceId,issueId))).isTrue();
+        assertThat(backlog.existsById(new SprintIssueId(targetId,issueId))).isFalse();
+        assertThat(jdbc.queryForObject("select count(*) from audit_logs where action='MOVE_SPRINT_ISSUE'",Integer.class)).isZero();
+    }
+
+    // Hai thread chờ khóa project thật: chỉ lượt đầu chuyển được; lượt sau đọc lại nguồn và nhận409.
+    @Test void competingAtomicSprintMovesHaveOneWinner() throws Exception {
+        var item=persistedIssue();var source=persistedSprint(SprintState.ACTIVE);var a=persistedSprint(SprintState.FUTURE);var b=persistedSprint(SprintState.FUTURE);saveLink(source,item);
+        when(security.hasPermission(eq(project.getProjectId()),any())).thenReturn(true);
+        int projectId=project.getProjectId(),issueId=item.getIssueId(),actorId=caller.getUserId();
+        var locked=new CountDownLatch(1);var release=new CountDownLatch(1);var secondAtLock=new CountDownLatch(1);var count=new java.util.concurrent.atomic.AtomicInteger();
+        var proxy=new ProxyFactory();proxy.setInterfaces(ProjectRepository.class);proxy.setTarget(projects);
+        proxy.addAdvice((MethodInterceptor) invocation->{
+            if(!invocation.getMethod().getName().equals("findByIdForUpdate"))return invocation.proceed();
+            int index=count.getAndIncrement();if(index>0)secondAtLock.countDown();Object result=invocation.proceed();
+            if(index==0){locked.countDown();if(!release.await(10,TimeUnit.SECONDS))throw new IllegalStateException("move lock release timeout");}return result;
+        });
+        Object service=AopTestUtils.getUltimateTargetObject(sprintService);ReflectionTestUtils.setField(service,"projectRepository",proxy.getProxy());
+        java.util.function.IntFunction<Outcome> move=target->{Fixtures.login(actorId);try{return outcome(()->{sprintService.moveIssue(projectId,issueId,source.getSprintId(),target);return true;});}finally{org.springframework.security.core.context.SecurityContextHolder.clearContext();}};
+        var pool=Executors.newFixedThreadPool(2);
+        try{var first=pool.submit(()->move.apply(a.getSprintId()));assertThat(locked.await(10,TimeUnit.SECONDS)).isTrue();
+            var second=pool.submit(()->move.apply(b.getSprintId()));assertThat(secondAtLock.await(10,TimeUnit.SECONDS)).isTrue();
+            assertThatThrownBy(()->second.get(200,TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            release.countDown();assertOneSuccessAndConflict(List.of(first.get(10,TimeUnit.SECONDS),second.get(10,TimeUnit.SECONDS)));
+            assertThat(backlog.existsById(new SprintIssueId(source.getSprintId(),issueId))).isFalse();
+            assertThat(backlog.findByIssue_IssueIdAndSprint_StateIn(issueId,List.of(SprintState.ACTIVE,SprintState.FUTURE))).hasSize(1);
+            assertThat(jdbc.queryForObject("select count(*) from audit_logs where action='MOVE_SPRINT_ISSUE'",Integer.class)).isEqualTo(1);
+        }finally{release.countDown();pool.shutdownNow();pool.awaitTermination(10,TimeUnit.SECONDS);ReflectionTestUtils.setField(service,"projectRepository",projects);}
+    }
+
     private void assertOneSuccessAndConflict(List<Outcome> results) {
         assertThat(results.stream().filter(result -> result.failure() == null)).hasSize(1);
         assertThat(results.stream().filter(result -> result.failure() != null).toList()).singleElement().satisfies(result ->

@@ -1,0 +1,21 @@
+{
+  "$kind": "http-request",
+  "name": "Future to backlog",
+  "order": 6000,
+  "url": "{{base_url}}/projects/{{project_id}}/issues/{{issue_id}}/sprint-move",
+  "method": "POST",
+  "body": {
+    "type": "json",
+    "content": "{\"sourceSprintId\": {{future_id}}, \"targetSprintId\": null}"
+  },
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "scripts": [
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 204',()=>pm.response.to.have.status(204));\n"
+    }
+  ]
+}

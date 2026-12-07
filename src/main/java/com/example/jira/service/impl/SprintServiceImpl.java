@@ -39,6 +39,69 @@ public class SprintServiceImpl implements SprintService {
     private final SprintMetricsService metrics;
 
     /**
+     * Dùng sau khi người dùng xác nhận chuyển việc trong Backlog.
+     * projectId/issueId là khóa projects/issues từ URL; source/target là sprints, null nghĩa là backlog.
+     * Khóa project chung với add/remove/start/complete rồi đọc lại issue và membership mở.
+     * Ví dụ nguồn4 sang5: chỉ chuyển nếu issue vẫn ở4, không xóa liên kết CLOSED của các sprint trước.
+     * Mọi kiểm tra đạt mới đổi sprint_issues, bỏ rank cũ, ghi audit và snapshot ACTIVE trong cùng transaction.
+     * Hai lượt cùng nguồn chạy lần lượt: lượt sau thấy nguồn khác và trả409. Lỗi bất kỳ rollback, không tự retry.
+     */
+    @Override
+    @Transactional
+    public void moveIssue(int projectId,int issueId,Integer sourceSprintId,Integer targetSprintId) {
+        // Nguồn/đích giống nhau không phải chuyển việc; dừng trước đọc/khóa hoặc ghi dữ liệu.
+        if (java.util.Objects.equals(sourceSprintId,targetSprintId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Sprint đích phải khác sprint nguồn");
+        }
+        projectRepository.findById(projectId)
+                .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy dự án"));
+        requirePermission(projectId,PermissionName.MANAGE_SPRINT);
+        Project locked=projectRepository.findByIdForUpdate(projectId)
+                .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy dự án"));
+        // Quyền có thể vừa bị thu hồi bởi lượt đổi thành viên giữ khóa trước; refresh actor rồi kiểm lại dưới khóa.
+        projectSecurity.requirePermissionAfterProjectLock(locked,PermissionName.MANAGE_SPRINT,entityManager);
+
+        // Khóa đã có: refresh loại snapshot cũ nếu caller cùng transaction từng đọc issue/sprint trước lúc chờ.
+        Issue issue=issueRepository.findById(issueId)
+                .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy issue"));
+        entityManager.refresh(issue);
+        if(issue.getProject()==null||issue.getProject().getProjectId()!=projectId) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Issue không thuộc dự án");
+        }
+        Sprint source=moveSprint(projectId,sourceSprintId);
+        Sprint target=moveSprint(projectId,targetSprintId);
+        List<SprintIssue> current=sprintIssueRepository.findByIssue_IssueIdAndSprint_StateIn(issueId,OPEN_STATES);
+        if(current.size()>1 || source==null&&!current.isEmpty()
+                || source!=null&&(current.size()!=1||current.get(0).getSprint().getSprintId()!=sourceSprintId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Công việc đã chuyển sprint. Hãy tải lại backlog");
+        }
+
+        // Nguồn đã khớp: chỉ xóa đúng link mở, không đụng liên kết lịch sử hoặc trạng thái/cha/phân công của issue.
+        if(source!=null) sprintIssueRepository.delete(current.get(0));
+        issue.setBacklogPosition(null);
+        if(target!=null) saveSprintIssue(target,issue);
+        // Flush trước snapshot để báo cáo thấy cả gỡ nguồn và thêm đích; audit/metric lỗi vẫn rollback toàn bộ.
+        entityManager.flush();
+        audit.logProjectAction("MOVE_SPRINT_ISSUE",EntityType.ISSUE,issueId,projectId,
+                "Chuyển "+issue.getIssueKey()+" từ "+(source==null?"Backlog":source.getSprintName())
+                        +" đến "+(target==null?"Backlog":target.getSprintName()));
+        metrics.captureActiveProject(projectId);
+    }
+
+    /** ID nguồn/đích thuộc sprints hoặc null=backlog; cùng project và chưa CLOSED mới được trả cho moveIssue. Chỉ đọc. */
+    private Sprint moveSprint(int projectId,Integer sprintId) {
+        if(sprintId==null)return null;
+        Sprint sprint=sprintRepository.findById(sprintId)
+                .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy sprint"));
+        entityManager.refresh(sprint);
+        if(sprint.getProject().getProjectId()!=projectId) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Sprint không thuộc dự án");
+        }
+        requireOpenSprint(sprint);
+        return sprint;
+    }
+
+    /**
      * Tạo bản nháp FUTURE trong projects.project_id do request gửi, sau khi kiểm tra MANAGE_SPRINT.
      * Ngày còn thiếu được giữ nguyên; có đủ hai ngày thì phải bắt đầu trước kết thúc.
      * Chỉ ghi hàng sprints mới, chưa thay đổi backlog hoặc bắt đầu sprint.

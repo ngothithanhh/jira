@@ -11,6 +11,7 @@ public interface SprintService {
     List<SprintResponse> getSprintsByProject(int projectId);
     void addIssueToSprint(int sprintId, int issueId);
     void removeIssueFromSprint(int sprintId, int issueId);
+    void moveIssue(int projectId,int issueId,Integer sourceSprintId,Integer targetSprintId);
     void startSprint(int sprintId);
     void completeSprint(int sprintId, Integer moveToSprintId);
 }
