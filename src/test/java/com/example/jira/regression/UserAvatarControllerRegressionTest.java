@@ -25,5 +25,10 @@ class UserAvatarControllerRegressionTest {
                 .andExpect(status().isServiceUnavailable()).andExpect(header().string("Cache-Control","no-store"))
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("SQL private"))));
     }
+    @Test void transactionCannotStartIs503InsteadOf401()throws Exception{
+        when(service.read(3,null)).thenThrow(new org.springframework.transaction.CannotCreateTransactionException("DB private failure"));
+        mvc.perform(get("/api/users/3/avatar")).andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("DB private"))));
+    }
     @Test void readIsPrivateAndClearKeeps204()throws Exception{when(service.read(3,9)).thenReturn(new AvatarRequests.Response(3,null,0));mvc.perform(get("/api/users/3/avatar?projectId=9")).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store")).andExpect(jsonPath("$.avatarBase64").isEmpty());mvc.perform(delete("/api/account/avatar?expectedVersion=2")).andExpect(status().isNoContent());verify(service).clear(2L);}
 }

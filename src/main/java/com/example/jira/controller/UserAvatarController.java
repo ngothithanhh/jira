@@ -40,8 +40,8 @@ public class UserAvatarController {
     /** Lỗi DB/audit đã rollback không phải lỗi JWT; trả503 tại controller để không qua error-dispatch thành401.
      * Chỉ áp dụng API avatar, không thay cách xử lý các chức năng khác và không trả SQL/Base64 ra client.
      */
-    @ExceptionHandler(org.springframework.dao.DataAccessException.class)
-    public ResponseEntity<com.example.jira.exception.ApiError> databaseUnavailable(org.springframework.dao.DataAccessException failure){
+    @ExceptionHandler({org.springframework.dao.DataAccessException.class,org.springframework.transaction.TransactionException.class})
+    public ResponseEntity<com.example.jira.exception.ApiError> databaseUnavailable(RuntimeException failure){
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).cacheControl(CacheControl.noStore())
                 .body(com.example.jira.exception.ApiError.of(HttpStatus.SERVICE_UNAVAILABLE,"Chưa lưu hoặc đọc được ảnh. Hãy tải lại trang để kiểm tra."));
     }
