@@ -1,0 +1,20 @@
+{
+  "$kind": "http-request",
+  "name": "SQL wildcard treated literally",
+  "order": 9000,
+  "url": "{{base_url}}/lookups/projects?keyword=%25_%21",
+  "method": "GET",
+  "scripts": [
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\npm.test('Literal wildcard not all projects',()=>pm.expect(pm.response.json().totalItems).to.equal(0));"
+    }
+  ],
+  "queryParams": [
+    {
+      "key": "keyword",
+      "value": "%25_%21"
+    }
+  ]
+}

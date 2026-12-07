@@ -1,0 +1,24 @@
+{
+  "$kind": "http-request",
+  "name": "Pin member beyond first page",
+  "order": 4000,
+  "url": "{{base_url}}/projects/{{project_id}}/lookups/members?size=20&selectedId={{member_id}}",
+  "method": "GET",
+  "scripts": [
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\nconst p=pm.response.json();pm.test('Selection outside page retained',()=>{pm.expect(p.selected.id).to.equal(Number(pm.environment.get('member_id')));pm.expect(p.items.some(x=>x.id===p.selected.id)).to.equal(false);});"
+    }
+  ],
+  "queryParams": [
+    {
+      "key": "size",
+      "value": "20"
+    },
+    {
+      "key": "selectedId",
+      "value": "{{member_id}}"
+    }
+  ]
+}

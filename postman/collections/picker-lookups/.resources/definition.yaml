@@ -1,0 +1,14 @@
+{
+  "$kind": "collection",
+  "name": "Scrum picker lookups",
+  "description": "Real local QA; auth variables come only from a private environment. Never run QA fixture setup against production.",
+  "auth": {
+    "type": "bearer",
+    "credentials": [
+      {
+        "key": "token",
+        "value": "{{token}}"
+      }
+    ]
+  }
+}

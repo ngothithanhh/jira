@@ -1,0 +1,14 @@
+{
+  "$kind": "http-request",
+  "name": "Outsider project scope",
+  "order": 14000,
+  "url": "{{base_url}}/lookups/projects",
+  "method": "GET",
+  "scripts": [
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\nconst p=pm.response.json();pm.test('Only own project',()=>{pm.expect(p.totalItems).to.equal(1);pm.expect(p.items[0].label).to.include('TEAM');});"
+    }
+  ]
+}

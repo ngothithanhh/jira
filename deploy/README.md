@@ -4,6 +4,8 @@ VPS `163.61.73.78`; thư mục `/opt/scrum`; Compose project **scrum-prod**. Kh�
 
 ## Bản phát hành
 
+Picker tìm kiếm cần phát hành BE có lookup trước FE mới; xem [hợp đồng và kiểm thử](../docs/PICKER_LOOKUPS.md). Không có migration mới. Giữ `APP_DB_NAME=scrum_demo_v2` và mọi secret/cấu hình mail hiện tại khi đổi image; không nạp lại seed demo.
+
 GitHub Actions build hai image Linux trên runner, không build trên VPS. Artifact gồm manifest SHA của hai repo, archive image và checksum. Bản đầu `9f5d01479e0b` chứa BE `9f5d014` + FE `5201a0a`; lưu archive nguyên gốc. Các bản tiếp theo có tag gồm SHA backend, run ID và attempt, tránh ghi đè một tag khi FE thay đổi.
 
 Artifact phải chứa `compose.production.yml`, `bootstrap-db.sh`, `migrate.sh`, `preflight.sh`, `seed-demo.cjs`, Nginx config và thư mục `migrations` chứa 000..015. Bản đầu được chuyển các file này qua SCP riêng trước khi chạy; không mặc định image archive đã chứa migration.

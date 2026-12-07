@@ -1,0 +1,14 @@
+{
+  "$kind": "http-request",
+  "name": "Foreign membership denied",
+  "order": 12000,
+  "url": "{{base_url}}/projects/{{project_id}}/lookups/members",
+  "method": "GET",
+  "scripts": [
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 403',()=>pm.response.to.have.status(403));\n"
+    }
+  ]
+}

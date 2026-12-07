@@ -1,0 +1,20 @@
+{
+  "$kind": "http-request",
+  "name": "Find duplicate named member",
+  "order": 3000,
+  "url": "{{base_url}}/projects/{{project_id}}/lookups/members?keyword=qa.member059",
+  "method": "GET",
+  "scripts": [
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\nconst p=pm.response.json();pm.test('Exact user identity',()=>{pm.expect(p.items.length).to.equal(1);pm.expect(p.items[0].description).to.include('qa.member059');});"
+    }
+  ],
+  "queryParams": [
+    {
+      "key": "keyword",
+      "value": "qa.member059"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "$kind": "http-request",
+  "name": "Boards pin and page",
+  "order": 6000,
+  "url": "{{base_url}}/projects/{{project_id}}/lookups/boards?size=20&selectedId={{board_id}}",
+  "method": "GET",
+  "scripts": [
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\nconst p=pm.response.json();pm.test('Board selected separately',()=>{pm.expect(p.items.length).to.equal(20);pm.expect(p.selected.id).to.equal(Number(pm.environment.get('board_id')));});"
+    }
+  ],
+  "queryParams": [
+    {
+      "key": "size",
+      "value": "20"
+    },
+    {
+      "key": "selectedId",
+      "value": "{{board_id}}"
+    }
+  ]
+}
