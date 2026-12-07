@@ -1,5 +1,6 @@
 name: Build isolated Scrum release
 on:
+  workflow_dispatch:
   push:
     branches: [feat/backend-integration]
     paths: [Dockerfile, .dockerignore, 'deploy/**', '.github/workflows/build-deploy.yml']
