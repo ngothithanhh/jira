@@ -1,0 +1,28 @@
+{
+  "$kind": "http-request",
+  "name": "Other project same catalog",
+  "order": 2000,
+  "method": "GET",
+  "url": "{{base_url}}/projects/{{foreign_project_id}}/issue-types",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\npm.test('Shared new type',()=>pm.expect(pm.response.json().some(t=>t.issueTypeId===Number(pm.variables.get('extra_id')))).true);"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "credentials": [
+      {
+        "key": "token",
+        "value": "{{outsider_token}}"
+      }
+    ]
+  }
+}

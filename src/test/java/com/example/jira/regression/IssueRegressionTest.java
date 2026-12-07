@@ -177,7 +177,7 @@ class IssueRegressionTest {
         var type = new IssueType(); type.setIssueTypeId(7);
         when(types.findById(7)).thenReturn(Optional.of(type));
         when(users.findById(1)).thenReturn(Optional.of(Fixtures.user(1)));
-        when(projectTypes.existsById(new ProjectIssueTypeId(10, 7))).thenReturn(true);
+        // Không có liên kết project/type vẫn tạo được từ danh mục chung.
         when(statuses.findAll(any(org.springframework.data.domain.Sort.class))).thenReturn(List.of(Fixtures.status(1, "To Do", StatusCategory.TO_DO)));
         when(issues.findMaxIssueNumberByProjectId(10)).thenReturn(Optional.of(4));
         when(issues.save(any())).thenAnswer(i -> i.getArgument(0));

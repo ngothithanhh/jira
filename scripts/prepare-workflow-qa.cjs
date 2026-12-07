@@ -12,7 +12,7 @@ async function api(alias,path,method='GET',body,expected=200){const r=await fetc
  const oldA=await api('pm',`projects/${a.projectId}/workflows/rules`),oldB=await api('outsider',`projects/${b.projectId}/workflows/rules`);
  const edgeA=oldA.find(r=>r.fromStatus.statusId===todo.statusId&&r.toStatus.statusId===done.statusId);if(edgeA)await api('pm',`projects/${a.projectId}/workflows/rules/${edgeA.ruleId}`,'DELETE',undefined,204);
  let edgeB=oldB.find(r=>r.fromStatus.statusId===todo.statusId&&r.toStatus.statusId===done.statusId);if(!edgeB)edgeB=await api('outsider',`projects/${b.projectId}/workflows/rules`,'POST',edge,201);
- const type=(await api('pm','issue-types'))[0];await api('pm',`projects/${a.projectId}/issue-types/${type.issueTypeId}?isDefault=true`,'POST');
+ const type=(await api('pm','issue-types'))[0];
  const issue=await api('pm','issues','POST',{projectId:a.projectId,issueTypeId:type.issueTypeId,summary:'Kiểm chứng workflow dự án',priority:'MEDIUM'},201);assert.equal(issue.statusId,todo.statusId);
  const values={base_url:base,token:tokens.pm,outsider_token:tokens.outsider,dev_token:tokens.dev,admin_token:tokens.admin,project_id:a.projectId,foreign_project_id:b.projectId,foreign_rule_id:edgeB.ruleId,from_id:todo.statusId,to_id:done.statusId,issue_id:issue.issueId};
  fs.mkdirSync(out+'/private',{recursive:true});fs.writeFileSync(out+'/private/qa.env.json',JSON.stringify({name:'Project workflow isolated local QA',values:Object.entries(values).map(([key,value])=>({key,value:String(value),enabled:true,type:key.includes('token')?'secret':'default'}))}));

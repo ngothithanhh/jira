@@ -1,0 +1,23 @@
+{
+  "$kind": "http-request",
+  "name": "Create issue without project assignment",
+  "order": 13000,
+  "method": "POST",
+  "url": "{{base_url}}/issues",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 201',()=>pm.response.to.have.status(201));\nconst row=pm.response.json();pm.test('Selected type saved',()=>pm.expect(row.issueTypeId).eql(Number(pm.variables.get('extra_id'))));pm.collectionVariables.set('issue_id',row.issueId);pm.collectionVariables.set('issue_version',row.version);"
+    }
+  ],
+  "body": {
+    "type": "json",
+    "content": "{\"projectId\":{{project_id}},\"issueTypeId\":{{extra_id}},\"summary\":\"QA shared catalog issue\",\"priority\":\"MEDIUM\"}"
+  }
+}

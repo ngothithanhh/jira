@@ -160,10 +160,21 @@ class ConfigurationRegressionTest {
         @Mock IssueRepository issues;
         @InjectMocks IssueTypeServiceImpl service;
         @BeforeEach void existingType(){var row=new IssueType();row.setIssueTypeId(7);lenient().when(types.findById(7)).thenReturn(Optional.of(row));}
-        // Loại đang bật trong project không được xóa.
-        @Test void configuredTypeCannotBeDeleted() {
-            when(projects.existsByIssueType_IssueTypeId(7)).thenReturn(true);
-            assertThatThrownBy(() -> service.deleteIssueType(7)).hasMessageContaining("dự án"); verify(types, never()).deleteById(anyInt());
+        // Các cờ mặc định legacy cũng được dọn; chúng không còn giới hạn danh mục chung.
+        @Test void legacyAssignedTypeCanBeDeletedWhenUnused() {
+            when(types.deleteCatalogRow(7)).thenReturn(1);service.deleteIssueType(7);
+            var order=inOrder(projects,types);order.verify(projects).deleteLegacyLinks(7);order.verify(types).deleteCatalogRow(7);
+        }
+        @Test void taskCannotBeRenamedDeletedOrDuplicated() {
+            var task=new IssueType();task.setIssueTypeId(7);task.setTypeName("Task");when(types.findById(7)).thenReturn(Optional.of(task));
+            assertThatThrownBy(()->service.updateIssueType(7,typeRequest("Work"))).hasMessageContaining("Task");
+            assertThatThrownBy(()->service.deleteIssueType(7)).hasMessageContaining("Task");
+            assertThatThrownBy(()->service.createIssueType(typeRequest(" task "))).hasMessageContaining("Task");
+            verify(projects,never()).deleteLegacyLinks(anyInt());verify(types,never()).deleteCatalogRow(anyInt());
+        }
+        @Test void otherTypeCannotBeRenamedToTask() {
+            assertThatThrownBy(()->service.updateIssueType(7,typeRequest("TASK"))).hasMessageContaining("Task");
+            verify(types,never()).saveAndFlush(any());
         }
         // Loại đã có issue sử dụng cũng phải giữ lại.
         @Test void usedTypeCannotBeDeleted() {
@@ -288,58 +299,31 @@ class ConfigurationRegressionTest {
     @Nested @ExtendWith(MockitoExtension.class)
     class ProjectTypes {
         @Mock ProjectSecurity projectSecurity;
-        @Mock ProjectIssueTypeRepository links;
-        @Mock ProjectRepository projects;
-        @Mock IssueRepository issues;
         @Mock IssueTypeRepository types;
-        @Mock jakarta.persistence.EntityManager em;
         @InjectMocks ProjectIssueTypeServiceImpl service;
-        @BeforeEach void lockedProject(){lenient().when(projects.findByIdForUpdate(10)).thenReturn(Optional.of(Fixtures.project(10)));}
-        // Gán default=true phải flush false trước ghi true để không vi phạm unique partial index.
-        @Test void assignDefaultClearsOldBeforeInsert() {
-            var old=link(8,true);when(links.findByProject_ProjectId(10)).thenReturn(List.of(old));
-            var type=new IssueType();type.setIssueTypeId(7);when(types.findById(7)).thenReturn(Optional.of(type));
-            service.assignIssueType(10,7,true);assertThat(old.isDefault()).isFalse();
-            var order=inOrder(links);order.verify(links).saveAll(List.of(old));order.verify(links).flush();
-            order.verify(links).saveAndFlush(argThat(l->l.isDefault()&&l.getIssueType().getIssueTypeId()==7));
-            verify(projectSecurity,times(2)).requireIssueTypeManagement(10);
+        @Test void allTypesAreAvailableWithoutLinksAndOnlyTaskIsDefault() {
+            var bug=new IssueType();bug.setIssueTypeId(2);bug.setTypeName("Bug");
+            var task=new IssueType();task.setIssueTypeId(87);task.setTypeName("Task");
+            when(types.findAll(any(org.springframework.data.domain.Sort.class))).thenReturn(List.of(bug,task));
+            var rows=service.getProjectIssueTypes(10);
+            assertThat(rows).extracting(ProjectIssueTypeResponse::getIssueTypeId).containsExactly(2,87);
+            assertThat(rows).allMatch(r->r.getProjectId()==10);
+            assertThat(rows).filteredOn(ProjectIssueTypeResponse::isDefault).extracting(ProjectIssueTypeResponse::getIssueTypeId).containsExactly(87);
+            verify(projectSecurity).requirePermission(10,PermissionName.VIEW_PROJECT);
         }
-        // Quyền bị thu hồi khi đợi project lock phải chặn ghi dù lần kiểm đầu đã cho phép.
-        @Test void revokedPermissionAfterLockStopsMutation() {
-            doNothing().doThrow(new org.springframework.security.access.AccessDeniedException("revoked")).when(projectSecurity).requireIssueTypeManagement(10);
-            assertThatThrownBy(()->service.assignIssueType(10,7,false)).hasMessageContaining("revoked");verifyNoInteractions(links,types);
+        @Test void foreignProjectIsRejectedBeforeCatalogRead() {
+            doThrow(new org.springframework.security.access.AccessDeniedException("denied")).when(projectSecurity).requirePermission(10,PermissionName.VIEW_PROJECT);
+            assertThatThrownBy(()->service.getProjectIssueTypes(10)).hasMessageContaining("denied");verifyNoInteractions(types);
         }
-        // Loại có issue dùng trong đúng project thì không gỡ cấu hình.
-        @Test void usedTypeCannotBeUnassigned() {
-            when(links.findById(new ProjectIssueTypeId(10,7))).thenReturn(Optional.of(link(7,false)));
-            when(issues.existsByProject_ProjectIdAndIssueType_IssueTypeId(10, 7)).thenReturn(true);
-            assertThatThrownBy(() -> service.removeIssueType(10, 7)).hasMessageContaining("sử dụng"); verify(links, never()).deleteById(any());
+        @Test void retiredMutationsReturnGoneWithoutCatalogWrites() {
+            assertThatThrownBy(()->service.assignIssueType(10,7,true)).isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(410));
+            assertThatThrownBy(()->service.setDefaultIssueType(10,7)).isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(410));
+            assertThatThrownBy(()->service.removeIssueType(10,7)).isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(410));
+            verifyNoInteractions(types);
         }
-        // Không được gỡ loại mặc định khi chưa đổi sang loại khác.
-        @Test void defaultTypeCannotBeRemoved() {
-            var link = link(7, true); when(links.findById(new ProjectIssueTypeId(10, 7))).thenReturn(Optional.of(link));
-            assertThatThrownBy(() -> service.removeIssueType(10, 7)).hasMessageContaining("mặc định"); verify(links, never()).deleteById(any());
-        }
-        // Chọn mặc định mới phải tắt mặc định cũ trong cùng project.
-        @Test void settingDefaultClearsPreviousDefault() {
-            var old = link(7, true); var next = link(8, false);
-            when(links.findByProject_ProjectId(10)).thenReturn(List.of(old, next)); service.setDefaultIssueType(10, 8);
-            assertThat(old.isDefault()).isFalse(); assertThat(next.isDefault()).isTrue(); verify(links).saveAll(List.of(old, next));
-        }
-        // Chọn loại chưa gán phải báo lỗi và không saveAll.
-        @Test void unassignedTypeCannotBecomeDefault() {
-            when(links.findByProject_ProjectId(10)).thenReturn(List.of(link(7, false)));
-            assertThatThrownBy(() -> service.setDefaultIssueType(10, 8)).hasMessageContaining("chưa được gán"); verify(links, never()).saveAll(any());
-        }
-        // Gán loại tạo khóa ghép project/type, không nhầm loại ở dự án khác.
-        @Test void assignStoresScopedCompositeId() {
-
-            var t = new IssueType(); t.setIssueTypeId(7); when(types.findById(7)).thenReturn(Optional.of(t));
-            service.assignIssueType(10, 7, false); verify(links).saveAndFlush(argThat(l -> l.getId().equals(new ProjectIssueTypeId(10, 7))));
-        }
-        private ProjectIssueType link(int typeId, boolean defaultType) {
-            var t = new IssueType(); t.setIssueTypeId(typeId);
-            return new ProjectIssueType(new ProjectIssueTypeId(10, typeId), Fixtures.project(10), t, defaultType);
+        @Test void retiredMutationStillChecksProjectPermission() {
+            doThrow(new org.springframework.security.access.AccessDeniedException("denied")).when(projectSecurity).requireIssueTypeManagement(10);
+            assertThatThrownBy(()->service.assignIssueType(10,7,true)).hasMessageContaining("denied");verifyNoInteractions(types);
         }
     }
 

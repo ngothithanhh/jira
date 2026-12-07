@@ -1,0 +1,11 @@
+$kind: collection
+description: All projects share issue_types. Task is the reserved default. No project assignment/default writes remain.
+variables:
+  baseUrl: http://127.0.0.1:8086/api
+  bearerToken: ""
+auth:
+  - id: 0836ba9d-96f6-4d07-b17b-9aa56703b553
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{bearerToken}}"

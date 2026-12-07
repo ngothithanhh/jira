@@ -54,6 +54,7 @@ class InfrastructureRegressionTest {
         @Mock RolePermissionRepository grants;
         @Mock UserRoleAssignmentRepository assignments;
         @Mock PasswordEncoder encoder;
+        @Mock IssueTypeRepository issueTypes;
         @InjectMocks DatabaseSeeder seeder;
         // Dữ liệu đã có: seeder không tạo lại role, permission, grant hoặc admin.
         @Test void existingSeedDataDoesNotCreateDuplicates() {

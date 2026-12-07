@@ -1,0 +1,16 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/projects/:projectId/issue-types/:issueTypeId/default"
+method: PUT
+pathVariables:
+  - key: projectId
+    value: "5143"
+    disabled: false
+    description: "(Required) "
+  - key: issueTypeId
+    value: "5143"
+    disabled: false
+    description: "(Required) "
+settings: {}
+examples: ./.resources/retired Default.resources/examples
+order: 3000

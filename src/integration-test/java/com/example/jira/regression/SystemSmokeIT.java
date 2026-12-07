@@ -66,7 +66,7 @@ class SystemSmokeIT {
         call("DELETE","/api/projects/"+differentKey.path("projectId").asInt(),token,null,200);
         JsonNode type=call("POST","/api/issue-types",token,Map.of("typeName","Smoke Task"),200);
         int typeId=type.path("issueTypeId").asInt(); assertThat(typeId).isPositive();
-        call("POST","/api/projects/"+projectId+"/issue-types/"+typeId,token,null,200);
+        call("POST","/api/projects/"+projectId+"/issue-types/"+typeId,token,null,410);
         JsonNode todo=call("POST","/api/issue-statuses",token,Map.of("statusName","Smoke Todo","statusCategory","TO_DO"),200);
         JsonNode done=call("POST","/api/issue-statuses",token,Map.of("statusName","Smoke Completed","statusCategory","DONE"),200);
         int todoId=todo.path("statusId").asInt(),doneId=done.path("statusId").asInt();

@@ -21,6 +21,8 @@ public class ProjectIssueTypeController {
         return ResponseEntity.ok(projectIssueTypeService.getProjectIssueTypes(projectId));
     }
 
+    /** Tương thích URL cũ: service kiểm quyền rồi trả410, không còn ghi liên kết project/type. */
+    @io.swagger.v3.oas.annotations.Operation(deprecated=true,summary="Đã ngừng gán loại vào dự án (410)")
     @PostMapping("/{issueTypeId}")
 //    @PreAuthorize("hasPermission(#projectId, 'PROJECT_ADMIN')")
     public ResponseEntity<Void> assignIssueTypeToProject(
@@ -32,6 +34,8 @@ public class ProjectIssueTypeController {
         return ResponseEntity.ok().build();
     }
 
+    /** Task là mặc định chung; giữ route để client cũ nhận lỗi410 rõ ràng. */
+    @io.swagger.v3.oas.annotations.Operation(deprecated=true,summary="Đã ngừng đổi loại mặc định theo dự án (410)")
     @PutMapping("/{issueTypeId}/default")
 //    @PreAuthorize("hasPermission(#projectId, 'PROJECT_ADMIN')")
     public ResponseEntity<Void> setDefaultIssueType(
@@ -42,6 +46,8 @@ public class ProjectIssueTypeController {
         return ResponseEntity.ok().build();
     }
 
+    /** Không còn gỡ loại theo project; service trả410 sau kiểm quyền. */
+    @io.swagger.v3.oas.annotations.Operation(deprecated=true,summary="Đã ngừng gỡ loại khỏi dự án (410)")
     @DeleteMapping("/{issueTypeId}")
 //    @PreAuthorize("hasPermission(#projectId, 'PROJECT_ADMIN')")
     public ResponseEntity<Void> removeIssueTypeFromProject(

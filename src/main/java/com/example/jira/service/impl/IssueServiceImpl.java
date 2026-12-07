@@ -32,7 +32,6 @@ public class IssueServiceImpl implements IssueService {
     private final ProjectSecurity projectSecurity;
     private final ProjectRepository projectRepository;
     private final IssueTypeRepository issueTypeRepository;
-    private final ProjectIssueTypeRepository projectIssueTypeRepository;
     private final IssueRepository issueRepository;
     private final UserRepository userRepository;
     private final IssueStatusRepository issueStatusRepository;
@@ -47,7 +46,7 @@ public class IssueServiceImpl implements IssueService {
     /**
      * Dùng khi người dùng tạo issue; projectId, issueTypeId và parentIssueId là ID DB từ request.
      * Giữ kiểm quyền CREATE_ISSUE, sau đó khóa bản ghi projects cho đến khi transaction kết thúc.
-     * Loại issue phải được gắn với project trong project_issue_types; issue cha nếu có phải cùng project.
+     * Loại issue lấy từ danh mục chung issue_types; không cần gán vào project. Issue cha phải cùng project.
      * Reporter là user đang đăng nhập, không lấy từ request; trạng thái đầu là TO_DO có statusId nhỏ nhất.
      * Chỉ sau khi đủ điều kiện mới đọc MAX(issue_number)/projects.issue_sequence, cấp số/mã và lưu cùng transaction.
      * Ví dụ hai lượt tạo trong P10 cùng chờ khóa project 10: lượt sau đọc counter sau khi lượt trước commit.
@@ -67,12 +66,9 @@ public class IssueServiceImpl implements IssueService {
         Issue issue = new Issue();
         issue.setProject(project);
 
-        // ID loại tồn tại chưa đủ: cần đúng cặp project/loại, tránh dùng cấu hình của project khác.
+        // issueTypeId là ID danh mục chung do người dùng chọn; FE chọn sẵn Task, BE vẫn kiểm ID tồn tại.
         IssueType issueType = issueTypeRepository.findById(request.getIssueTypeId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy loại công việc!"));
-        if (!projectIssueTypeRepository.existsById(new ProjectIssueTypeId(project.getProjectId(), issueType.getIssueTypeId()))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Loại công việc chưa được cấu hình cho dự án này!");
-        }
         issue.setIssueType(issueType);
         issue.setSummary(request.getSummary());
         issue.setDescription(request.getDescription());

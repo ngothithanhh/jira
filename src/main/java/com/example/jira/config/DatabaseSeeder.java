@@ -35,11 +35,19 @@ public class DatabaseSeeder implements CommandLineRunner {
     private final RolePermissionRepository rolePermissionRepository;
     private final UserRoleAssignmentRepository assignmentRepository;
     private final PasswordEncoder passwordEncoder;
+    private final com.example.jira.repository.IssueTypeRepository issueTypeRepository;
 
+    /** Khởi động backend: bổ sung Task mặc định rồi dùng lại luồng seed quyền/role; không đổi issue hay cấu hình project cũ. */
     @Override
     @Transactional
     public void run(String... args) {
         log.info("Checking and seeding database...");
+
+        // Task là mặc định chung. Chỉ thêm khi thiếu, không đổi loại/cờ của issue hay project cũ.
+        issueTypeRepository.ensureTask();
+        if (issueTypeRepository.findAll().stream().filter(t -> "Task".equalsIgnoreCase(t.getTypeName().trim())).count() > 1) {
+            throw new IllegalStateException("Danh mục có nhiều loại tên Task; cần xử lý trùng trước khi khởi chạy.");
+        }
 
         migrateLegacyPermission("EDIT_PROJECT", PermissionName.UPDATE_PROJECT);
         migrateLegacyPermission("REMOVE_MEMBER", PermissionName.DELETE_MEMBER);

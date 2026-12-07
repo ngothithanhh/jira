@@ -65,3 +65,7 @@ Kiểm tra ID workflow sai kiểu trả400, không biến thành401 do error dis
 ## Phát hành hộp xác nhận chuyển sprint
 
 Theo [hợp đồng chuyển sprint](../docs/SPRINT_MOVE_CONFIRMATION.md), phát hành BE có endpoint atomic trước FE hoặc cùng cửa sổ bảo trì riêng site Scrum. Không cần migration; giữ DB, mail và các biến môi trường khác. Chỉ đổi hai image BE/FE, kiểm image ID thực chạy, health, private API và trang đăng nhập trước mở proxy. Trên QA riêng đã kiểm rollback, tranh khóa và thu hồi quyền; trên VPS chỉ kiểm đọc/mở hộp rồi Hủy, không chuyển task demo tự động.
+
+## Phát hành danh mục loại công việc chung
+
+Theo [cấu hình danh mục](../docs/CONFIGURATION.md), mọi project dùng danh mục chung và mặc định Task; bỏ UI gán/gỡ/default. Backup DB runtime và image/env/compose trước đổi đồng bộ BE/FE trong bảo trì riêng Scrum. Không cần migration mới; giữ bảng/cờ legacy và loại của issue hiện có. Kiểm có đúng một tên Task (không phân biệt hoa thường/khoảng trắng); nếu nhiều biến thể thì dừng, không tự gộp. Seeder chỉ bổ sung khi thiếu. Không đổi DB/mail hoặc container khác. GET theo project vẫn kiểm VIEW_PROJECT; API ghi loại theo project cũ trả410. Sau deploy kiểm Task mặc định trên form issue/backlog và tab cấu hình loại đã bỏ; Hủy để không tạo dữ liệu demo. Rollback dùng hai image trước phát hành, giữ backup DB và kiểm liên kết legacy nếu sau phát hành đã xóa danh mục.

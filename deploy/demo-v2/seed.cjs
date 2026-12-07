@@ -46,7 +46,12 @@ async function login(){for(const a of credential.accounts){const pair=await requ
 async function bootstrap(){
  assert.equal(sql('select count(*) from projects;'),'0','Seed starts only in empty staging');
  await login();state.roles=await request('admin','user-role');
- state.types={};for(const name of ['Epic','Story','Task','Bug'])state.types[name]=await event(clock(-64),'admin','issue-types','POST',{typeName:name});
+ // Task do backend khởi tạo sẵn; lấy ID thật thay vì POST tạo lại loại hệ thống bị bảo vệ.
+ const catalog=await request('admin','issue-types');
+ state.types={};for(const name of ['Epic','Story','Task','Bug']){
+  state.types[name]=name==='Task'?catalog.find(t=>t.typeName.trim().toLowerCase()==='task'):await event(clock(-64),'admin','issue-types','POST',{typeName:name});
+  assert.ok(state.types[name],'Missing system Task');
+ }
  state.statuses={};for(const [key,name,category]of [['todo','Cần làm','TO_DO'],['doing','Đang thực hiện','IN_PROGRESS'],['review','Chờ kiểm thử','IN_PROGRESS'],['done','Hoàn thành','DONE']])state.statuses[key]=await event(clock(-64),'admin','issue-statuses','POST',{statusName:name,statusCategory:category});
  for(const [from,to]of [['todo','doing'],['doing','review'],['review','doing'],['review','done'],['doing','done'],['done','doing']])await event(clock(-64),'admin','workflows/rules','POST',{fromStatusId:state.statuses[from].statusId,toStatusId:state.statuses[to].statusId});
  for(const p of scenario.projects){
@@ -55,7 +60,7 @@ async function bootstrap(){
    const role=state.roles.find(r=>r.roleName===roleName);assert.ok(role);
    sql(`INSERT INTO project_members(project_id,user_id,role_id,assigned_at) VALUES(${id},${people[alias].id},${role.role},${quote(clock(-62,9))}) ON CONFLICT(project_id,user_id) DO UPDATE SET role_id=excluded.role_id,assigned_at=excluded.assigned_at;`);
   }
-  for(const name of ['Epic','Story','Task','Bug'])await event(clock(-62),p.owner,`projects/${id}/issue-types/${state.types[name].issueTypeId}?isDefault=${name==='Task'}`,'POST');
+  // Mọi project dùng danh mục chung; không gán loại qua API legacy.
   const b=await event(clock(-60,16),p.owner,'boards','POST',{projectId:id,boardName:p.key==='SHOP'?'VietMart · Phát triển sản phẩm':'OpsHub · Nhóm vận hành',boardType:'SCRUM'});
   state.projects[p.key].boardId=b.boardId;const cols=[];
   for(const [n,key]of ['todo','doing','review','done'].entries()){

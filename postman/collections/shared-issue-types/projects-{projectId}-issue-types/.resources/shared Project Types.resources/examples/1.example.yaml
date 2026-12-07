@@ -1,0 +1,42 @@
+$kind: http-example
+name: Complete global catalog, sorted by ID; Task is default. Does not write legacy links.
+request:
+  url: "{{baseUrl}}/projects/:projectId/issue-types"
+  method: GET
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+    - key: Accept
+      value: application/json
+  pathVariables:
+    - key: projectId
+      value: "5143"
+      disabled: false
+      description: "(Required) "
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      [
+        {
+          "projectId": 4936,
+          "issueTypeId": 456,
+          "issueTypeName": "string",
+          "default": true
+        },
+        {
+          "projectId": 6993,
+          "issueTypeId": 2033,
+          "issueTypeName": "string",
+          "default": false
+        }
+      ]
+order: 1000

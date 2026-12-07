@@ -1,0 +1,19 @@
+{
+  "$kind": "http-request",
+  "name": "All catalog types without assignment",
+  "order": 1000,
+  "method": "GET",
+  "url": "{{base_url}}/projects/{{project_id}}/issue-types",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\nconst rows=pm.response.json();pm.test('Task only default',()=>pm.expect(rows.filter(t=>t.default).map(t=>t.issueTypeId)).eql([Number(pm.variables.get('task_id'))]));pm.test('New catalog type available',()=>pm.expect(rows.some(t=>t.issueTypeId===Number(pm.variables.get('extra_id')))).true);"
+    }
+  ]
+}

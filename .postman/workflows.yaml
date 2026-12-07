@@ -4,3 +4,5 @@ workflows:
       collection: ../postman/collections/avatars
     - spec: ../postman/specs/project-workflows.openapi.json
       collection: ../postman/collections/project-workflows
+    - spec: ../postman/specs/shared-issue-types.openapi.json
+      collection: ../postman/collections/shared-issue-types

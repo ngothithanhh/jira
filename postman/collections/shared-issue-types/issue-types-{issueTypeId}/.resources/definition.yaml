@@ -1,0 +1,3 @@
+$kind: collection
+name: issue-types/{issueTypeId}
+order: 2000

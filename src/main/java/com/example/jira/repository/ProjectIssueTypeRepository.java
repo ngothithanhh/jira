@@ -10,6 +10,10 @@ import java.util.List;
 
 @Repository
 public interface ProjectIssueTypeRepository extends JpaRepository<ProjectIssueType,ProjectIssueTypeId> {
+    /** Admin xóa loại chưa có issue: dọn liên kết legacy của đúng loại trong cùng transaction. */
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("delete from ProjectIssueType t where t.issueType.issueTypeId=:typeId")
+    int deleteLegacyLinks(@org.springframework.data.repository.query.Param("typeId") int typeId);
     /** Xóa đúng cặp project/type bằng SQL, tránh cascade persist từ collection project vừa refresh làm sống lại liên kết. */
     @org.springframework.data.jpa.repository.Modifying
     @org.springframework.data.jpa.repository.Query("delete from ProjectIssueType t where t.project.projectId=:projectId and t.issueType.issueTypeId=:typeId")

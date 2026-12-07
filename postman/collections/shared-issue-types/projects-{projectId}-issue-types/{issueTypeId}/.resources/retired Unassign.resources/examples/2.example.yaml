@@ -1,0 +1,30 @@
+$kind: http-example
+name: Project assignments and configurable defaults are retired; all projects use the global catalog and Task is the default.
+request:
+  url: "{{baseUrl}}/projects/:projectId/issue-types/:issueTypeId"
+  method: DELETE
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+  pathVariables:
+    - key: projectId
+      value: "5143"
+      disabled: false
+      description: "(Required) "
+    - key: issueTypeId
+      value: "5143"
+      disabled: false
+      description: "(Required) "
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 410
+  statusText: Gone
+  headers:
+    Content-Type: text/plain
+  body:
+    type: text
+    content: ""
+order: 3000

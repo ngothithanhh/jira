@@ -1,0 +1,284 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Shared issue types",
+    "version": "1.0.0",
+    "description": "All projects share issue_types. Task is the reserved default. No project assignment/default writes remain."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8086/api"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "ProjectType": {
+        "type": "object",
+        "required": [
+          "projectId",
+          "issueTypeId",
+          "issueTypeName",
+          "default"
+        ],
+        "properties": {
+          "projectId": {
+            "type": "integer"
+          },
+          "issueTypeId": {
+            "type": "integer"
+          },
+          "issueTypeName": {
+            "type": "string"
+          },
+          "default": {
+            "type": "boolean",
+            "description": "True only for Task, ignoring legacy project_issue_types flags."
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/projects/{projectId}/issue-types": {
+      "get": {
+        "operationId": "sharedProjectTypes",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete global catalog, sorted by ID; Task is default. Does not write legacy links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectType"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not allowed in this project"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/issue-types/{issueTypeId}": {
+      "post": {
+        "operationId": "retiredAssign",
+        "deprecated": true,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "issueTypeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not allowed in this project"
+          },
+          "410": {
+            "description": "Project assignments and configurable defaults are retired; all projects use the global catalog and Task is the default."
+          }
+        }
+      },
+      "delete": {
+        "operationId": "retiredUnassign",
+        "deprecated": true,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "issueTypeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not allowed in this project"
+          },
+          "410": {
+            "description": "Project assignments and configurable defaults are retired; all projects use the global catalog and Task is the default."
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/issue-types/{issueTypeId}/default": {
+      "put": {
+        "operationId": "retiredDefault",
+        "deprecated": true,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "issueTypeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not allowed in this project"
+          },
+          "410": {
+            "description": "Project assignments and configurable defaults are retired; all projects use the global catalog and Task is the default."
+          }
+        }
+      }
+    },
+    "/issue-types/{issueTypeId}": {
+      "put": {
+        "operationId": "renameCatalogType",
+        "parameters": [
+          {
+            "name": "issueTypeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "typeName"
+                ],
+                "properties": {
+                  "typeName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Name updated; existing references unchanged"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not allowed in this project"
+          },
+          "404": {
+            "description": "Unknown type"
+          },
+          "409": {
+            "description": "Task cannot be renamed, another type cannot be renamed to Task, or duplicate name"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCatalogType",
+        "parameters": [
+          {
+            "name": "issueTypeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Unused non-Task type and obsolete project links deleted atomically"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not allowed in this project"
+          },
+          "404": {
+            "description": "Unknown type"
+          },
+          "409": {
+            "description": "Task is reserved or issues reference this type"
+          }
+        }
+      }
+    }
+  }
+}

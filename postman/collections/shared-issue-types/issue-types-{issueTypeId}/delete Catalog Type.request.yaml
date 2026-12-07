@@ -1,0 +1,12 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/issue-types/:issueTypeId"
+method: DELETE
+pathVariables:
+  - key: issueTypeId
+    value: "5143"
+    disabled: false
+    description: "(Required) "
+settings: {}
+examples: ./.resources/delete Catalog Type.resources/examples
+order: 2000

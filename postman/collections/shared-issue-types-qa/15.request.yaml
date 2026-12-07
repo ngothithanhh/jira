@@ -1,0 +1,19 @@
+{
+  "$kind": "http-request",
+  "name": "Read created issue",
+  "order": 15000,
+  "method": "GET",
+  "url": "{{base_url}}/issues/{{issue_id}}",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\npm.test('Existing type preserved',()=>pm.expect(pm.response.json().issueTypeId).eql(Number(pm.variables.get('extra_id'))));"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+$kind: http-example
+name: Task cannot be renamed, another type cannot be renamed to Task, or duplicate name
+request:
+  url: "{{baseUrl}}/issue-types/:issueTypeId"
+  method: PUT
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+  pathVariables:
+    - key: issueTypeId
+      value: "5143"
+      disabled: false
+      description: "(Required) "
+  body:
+    type: json
+    content: |-
+      {
+        "typeName": "string"
+      }
+response:
+  statusCode: 409
+  statusText: Conflict
+  headers:
+    Content-Type: text/plain
+  body:
+    type: text
+    content: ""
+order: 5000

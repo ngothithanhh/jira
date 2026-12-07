@@ -28,6 +28,8 @@ public class IssueTypeServiceImpl implements IssueTypeService {
     @Override @Transactional
     public IssueTypeResponse createIssueType(IssueTypeRequest request){
         globalSecurity.assertSystemAdmin();String name=name(request);
+        // Task được khởi tạo sẵn; chặn biến thể hoa/thường tạo nhiều mặc định.
+        if(task(name))throw new ConflictException("Task là loại mặc định của hệ thống");
         if(issueTypeRepository.existsByTypeName(name))throw new ConflictException("Tên loại công việc đã có");
         var row=new IssueType();row.setTypeName(name);
         return IssueTypeMapper.toResponse(issueTypeRepository.saveAndFlush(row));
@@ -38,19 +40,26 @@ public class IssueTypeServiceImpl implements IssueTypeService {
     public IssueTypeResponse updateIssueType(int id,IssueTypeRequest request){
         globalSecurity.assertSystemAdmin();String name=name(request);
         var row=issueTypeRepository.findById(id).orElseThrow(()->new NotFoundException("Không tìm thấy Issue Type"));
+        // Giữ tên Task và chặn đổi loại khác thành Task; ID/loại của issue cũ không đổi.
+        if(task(row.getTypeName())&&!row.getTypeName().equals(name)||!task(row.getTypeName())&&task(name))
+            throw new ConflictException("Không thể đổi tên loại mặc định Task");
         if(issueTypeRepository.existsByTypeNameAndIssueTypeIdNot(name,id))throw new ConflictException("Tên loại công việc đã có");
         row.setTypeName(name);return IssueTypeMapper.toResponse(issueTypeRepository.saveAndFlush(row));
     }
 
-    /** Chỉ xóa loại chưa dùng. Bulk delete tránh cascade JPA; FK giữ cấu hình nếu có lượt gán/tạo issue đồng thời. */
+    /** Admin xóa loại chưa có issue; dọn liên kết gán legacy cùng transaction, FK chặn lượt tạo issue đồng thời. */
     @Override @Transactional
     public void deleteIssueType(int id){
         globalSecurity.assertSystemAdmin();
-        issueTypeRepository.findById(id).orElseThrow(()->new NotFoundException("Không tìm thấy Issue Type"));
-        if(projectIssueTypeRepository.existsByIssueType_IssueTypeId(id))throw new ConflictException("Loại công việc đang được gán cho dự án");
+        var type=issueTypeRepository.findById(id).orElseThrow(()->new NotFoundException("Không tìm thấy Issue Type"));
+        // Task luôn giữ lại. Kiểm issue trước dọn liên kết; lỗi sau đó rollback toàn bộ.
+        if(task(type.getTypeName()))throw new ConflictException("Không thể xóa loại mặc định Task");
         if(issueRepository.existsByIssueType_IssueTypeId(id))throw new ConflictException("Loại công việc đang có công việc sử dụng");
+        projectIssueTypeRepository.deleteLegacyLinks(id);
         if(issueTypeRepository.deleteCatalogRow(id)==0)throw new NotFoundException("Không tìm thấy Issue Type");
     }
+    /** Nhận diện loại mặc định từ tên DB/request; không gắn cứng ID khác nhau giữa các môi trường. */
+    private boolean task(String name){return name!=null&&"Task".equalsIgnoreCase(name.trim());}
     /** Service kiểm cả caller nội bộ không đi qua Bean Validation; trả400 trước ghi tên rỗng/quá dài. */
     private String name(IssueTypeRequest request){
         if(request==null||request.getTypeName()==null||request.getTypeName().trim().isEmpty()||request.getTypeName().trim().length()>50)

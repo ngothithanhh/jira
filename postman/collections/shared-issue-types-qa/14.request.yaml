@@ -1,0 +1,28 @@
+{
+  "$kind": "http-request",
+  "name": "Used type deletion protected",
+  "order": 14000,
+  "method": "DELETE",
+  "url": "{{base_url}}/issue-types/{{extra_id}}",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 409',()=>pm.response.to.have.status(409));\n"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "credentials": [
+      {
+        "key": "token",
+        "value": "{{admin_token}}"
+      }
+    ]
+  }
+}

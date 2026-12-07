@@ -40,7 +40,12 @@ async function prepare(){
  state.statuses={};
  for(const [key,statusName,statusCategory]of [['todo','Cần làm','TO_DO'],['doing','Đang thực hiện','IN_PROGRESS'],['review','Chờ kiểm thử','IN_PROGRESS'],['done','Hoàn thành','DONE']])state.statuses[key]=await record('status'+key,()=>api('admin','issue-statuses','POST',{statusName,statusCategory}));
  for(const [from,to]of [['todo','doing'],['doing','review'],['review','doing'],['review','done'],['doing','done'],['done','todo']])await record('rule'+from+to,()=>api('admin','workflows/rules','POST',{fromStatusId:state.statuses[from].statusId,toStatusId:state.statuses[to].statusId}));
- state.types={};for(const name of ['Task','Bug','Epic'])state.types[name]=await record('type'+name,()=>api('admin','issue-types','POST',{typeName:name}));
+ // Task được backend khởi tạo, không tạo lại hoặc giả định ID giữa các DB.
+ const catalog=await api('admin','issue-types');
+ state.types={};for(const name of ['Task','Bug','Epic']){
+  state.types[name]=await record('type'+name,()=>name==='Task'?catalog.find(t=>t.typeName.trim().toLowerCase()==='task'):api('admin','issue-types','POST',{typeName:name}));
+  assert.ok(state.types[name],'Missing system Task');
+ }
  state.projects=[];
  for(const [key,name,owner,description]of [['SHOP','Cửa hàng trực tuyến','pm','Phát triển trải nghiệm mua sắm: giỏ hàng, thanh toán và theo dõi đơn.'],['TEAM','Cổng thông tin nội bộ','outsider','Dự án độc lập minh họa quyền truy cập theo thành viên.']]){
   const p=await record('project'+key,()=>api(owner,'projects/create','POST',{projectName:name,projectKey:key,description}));state.projects.push({...p,owner});save();
@@ -57,7 +62,7 @@ async function finish(){
  await login();await validateCheckpoint();assert.ok(state.projects?.length===2);
  for(const p of state.projects){
   const prefix=p.projectKey,owner=p.owner,id=p.projectId;
-  for(const name of ['Task','Bug','Epic'])await record(prefix+'assigned'+name,async()=>{await api(owner,`projects/${id}/issue-types/${state.types[name].issueTypeId}?isDefault=${name==='Task'}`,'POST');return true;});
+  // Mọi project dùng danh mục chung; không gán loại qua API legacy.
   const board=await record(prefix+'board',()=>api(owner,'boards','POST',{projectId:id,boardName:p.projectName+' · Scrum',boardType:'SCRUM'}));
   for(const [n,key]of ['todo','doing','review','done'].entries()){
    const result=await record(prefix+'column'+key,async()=>{
