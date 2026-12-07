@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.*;
         ProjectMemberController.class, ProjectIssueTypeController.class, IssueController.class,
         IssueCommentController.class, IssueAttachmentController.class, IssueTypeController.class,
         IssueStatusController.class, UserRoleController.class, PermissionController.class,
-        RolePermissionController.class, WorkflowController.class, BoardController.class,
+        RolePermissionController.class, WorkflowController.class, ProjectWorkflowController.class, BoardController.class,
         SprintController.class, NotificationController.class, BacklogController.class, BoardCardController.class, IssueQueryController.class, ContainerManagementController.class, ScrumReportController.class, AccountManagementController.class, NotificationInboxController.class, AdminQueryController.class,AdminUserController.class}, properties = {
         "app.jwt.secret=" + SecurityRegressionTest.SECRET, "app.jwt.expiration=60000"})
 @Import({SecurityConfig.class, JwtUtil.class, CorsConfig.class})
@@ -494,6 +494,15 @@ class ApiRegressionTest {
     @Test void allowedTransitionRouteUsesSourceId() throws Exception {
         mvc.perform(get("/api/workflows/allowed-transitions?currentStatusId=1&projectId=10").header("Authorization", bearer())).andExpect(status().isOk());
         verify(projectWorkflows).allowed(10,1);
+    }
+    // Sai kiểu ID dừng bằng400 tại controller advice, không đi qua error dispatch thành401 hoặc gọi service.
+    @Test void malformedWorkflowProjectIdReturns400() throws Exception {
+        mvc.perform(get("/api/projects/abc/workflows/rules").header("Authorization",bearer())).andExpect(status().isBadRequest());
+        verifyNoInteractions(projectWorkflows);
+    }
+    @Test void malformedWorkflowSourceIdReturns400() throws Exception {
+        mvc.perform(get("/api/projects/10/workflows/allowed-transitions?currentStatusId=abc").header("Authorization",bearer())).andExpect(status().isBadRequest());
+        verifyNoInteractions(projectWorkflows);
     }
     // Các route chi tiết dùng đúng ID trong path.
     @Test void detailRoutesPreserveResourceIds() throws Exception {

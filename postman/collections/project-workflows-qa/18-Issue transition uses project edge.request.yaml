@@ -1,7 +1,7 @@
 {
   "$kind": "http-request",
   "name": "Issue transition uses project edge",
-  "order": 16000,
+  "order": 18000,
   "method": "PUT",
   "url": "{{base_url}}/issues/{{issue_id}}/status?statusId={{to_id}}",
   "scripts": [

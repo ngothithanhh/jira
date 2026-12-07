@@ -19,7 +19,7 @@ async function api(alias,path,method='GET',body,expected=200){const r=await fetc
  fs.writeFileSync(out+'/private/fixture.json',JSON.stringify({...values,pm_user_id:(await api('pm','account/context')).user.userId}));
  const root=path.resolve(__dirname,'../postman/collections/project-workflows-qa');fs.mkdirSync(root+'/.resources',{recursive:true});
  fs.writeFileSync(root+'/.resources/definition.yaml',JSON.stringify({$kind:'collection',name:'Project workflow local PostgreSQL QA',description:'Controlled writes to new loopback QA projects only.',auth:{type:'bearer',credentials:[{key:'token',value:'{{token}}'}]},scripts:[{type:'http:beforeRequest',language:'text/javascript',code:"if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"}]},null,2));
- let n=0;function add(name,method,path,status,{body,script='',token}={}){n++;const item={$kind:'http-request',name,order:n*1000,method,url:'{{base_url}}/'+path,scripts:[{type:'beforeRequest',language:'text/javascript',code:"if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"},{type:'afterResponse',language:'text/javascript',code:`pm.test('HTTP ${status}',()=>pm.response.to.have.status(${status}));\n`+script}]};if(body)item.body={type:'json',content:body};if(token)item.auth={type:'bearer',credentials:[{key:'token',value:token}]};fs.writeFileSync(root+'/'+String(n).padStart(2,'0')+'-'+name+'.request.yaml',JSON.stringify(item,null,2));}
+ const generated=new Set();let n=0;function add(name,method,path,status,{body,script='',token}={}){n++;const item={$kind:'http-request',name,order:n*1000,method,url:'{{base_url}}/'+path,scripts:[{type:'beforeRequest',language:'text/javascript',code:"if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"},{type:'afterResponse',language:'text/javascript',code:`pm.test('HTTP ${status}',()=>pm.response.to.have.status(${status}));\n`+script}]};if(body)item.body={type:'json',content:body};if(token)item.auth={type:'bearer',credentials:[{key:'token',value:token}]};const filename=String(n).padStart(2,'0')+'-'+name+'.request.yaml';generated.add(filename);fs.writeFileSync(root+'/'+filename,JSON.stringify(item,null,2));}
  const route='projects/{{project_id}}/workflows/rules',body='{"fromStatusId":{{from_id}},"toStatusId":{{to_id}}}';
  add('Create own project edge','POST',route,201,{body,script:"pm.test('correct project',()=>pm.expect(pm.response.json().projectId).eql(Number(pm.variables.get('project_id'))));pm.collectionVariables.set('rule_id',pm.response.json().ruleId);"});
  add('Duplicate edge rejected','POST',route,409,{body});
@@ -35,7 +35,11 @@ async function api(alias,path,method='GET',body,expected=200){const r=await fetc
  add('Unknown status rejected','POST',route,404,{body:'{"fromStatusId":{{from_id}},"toStatusId":2147483647}'});
  add('Developer write denied','POST',route,403,{body,token:'{{dev_token}}'});
  add('Legacy unscoped transitions rejected','GET','workflows/allowed-transitions?currentStatusId={{from_id}}',400);
+ add('Malformed project ID rejected','GET','projects/abc/workflows/rules',400);
+ add('Malformed source ID rejected','GET','projects/{{project_id}}/workflows/allowed-transitions?currentStatusId=abc',400);
  add('Restore own project edge','POST',route,201,{body,script:"pm.collectionVariables.set('rule_id',pm.response.json().ruleId);"});
  add('Issue transition uses project edge','PUT','issues/{{issue_id}}/status?statusId={{to_id}}',200,{script:"pm.test('issue now complete',()=>pm.expect(pm.response.json().statusId).eql(Number(pm.variables.get('to_id'))));"});
- console.log('Prepared two isolated QA projects and16 saved API checks; no production access');
+ // Chỉ dọn request cũ của collection do script này sinh; không xóa thư mục hoặc fixture riêng.
+ for(const filename of fs.readdirSync(root)){if(/^\d+-.*\.request\.yaml$/.test(filename)&&!generated.has(filename))fs.unlinkSync(path.join(root,filename));}
+ console.log('Prepared two isolated QA projects and18 saved API checks; no production access');
 })().catch(e=>{console.error(e.message);process.exitCode=1;});

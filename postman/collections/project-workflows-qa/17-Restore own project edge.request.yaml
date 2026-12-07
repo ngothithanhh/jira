@@ -1,7 +1,7 @@
 {
   "$kind": "http-request",
   "name": "Restore own project edge",
-  "order": 15000,
+  "order": 17000,
   "method": "POST",
   "url": "{{base_url}}/projects/{{project_id}}/workflows/rules",
   "scripts": [
