@@ -1,0 +1,11 @@
+$kind: collection
+description: Authenticated avatars stored as Base64 in a separate one-to-one table. Existing profile/user responses do not embed image bytes.
+variables:
+  baseUrl: http://127.0.0.1:8086/api
+  bearerToken: ""
+auth:
+  - id: e7e6feaa-5074-4a33-9727-ebe782ccd779
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{bearerToken}}"

@@ -1,0 +1,25 @@
+{
+  "$kind": "http-request",
+  "name": "authentication-required",
+  "order": 18000,
+  "method": "GET",
+  "url": "{{base_url}}/users/{{owner_id}}/avatar",
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 401',()=>pm.response.to.have.status(401));\n"
+    }
+  ]
+}

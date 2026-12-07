@@ -1,0 +1,14 @@
+$kind: http-request
+description: Locks current users row and compares avatar expectedVersion. Clears image but retains row/version history to prevent ABA. Empty avatar is a no-op at matching version; otherwise increments version and audit in the same transaction.
+url: "{{baseUrl}}/account/avatar?expectedVersion=8868142015053823"
+method: DELETE
+headers:
+  Accept: application/json
+queryParams:
+  - key: expectedVersion
+    value: "8868142015053823"
+    disabled: false
+    description: "(Required) "
+settings: {}
+examples: ./.resources/Clear avatar.resources/examples
+order: 2000

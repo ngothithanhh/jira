@@ -1,0 +1,26 @@
+{
+  "$kind": "http-request",
+  "name": "unknown-actor-field",
+  "order": 6000,
+  "method": "PUT",
+  "url": "{{base_url}}/account/avatar",
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": {
+    "type": "json",
+    "content": "{\"imageBase64\":\"{{saved}}\",\"expectedVersion\":{{current}},\"userId\":999}"
+  },
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 400',()=>pm.response.to.have.status(400));\n"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+$kind: http-example
+name: Malformed data, invalid ID/version/image or body fields.
+request:
+  url: "{{baseUrl}}/account/avatar?expectedVersion=8868142015053823"
+  method: DELETE
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+    - key: Accept
+      value: application/json
+  queryParams:
+    expectedVersion: "8868142015053823"
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 400
+  statusText: Bad Request
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "message": "string"
+      }
+order: 2000

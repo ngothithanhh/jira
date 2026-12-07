@@ -1,0 +1,17 @@
+$kind: http-request
+description: Actor comes only from JWT. Strict JSON with JPEG data URL, decoded image <=128KiB and dimensions <=1024x1024. Server decodes and re-encodes a256x256 square thumbnail, stores canonical Base64, locks users row and compares expectedVersion against avatar version (not auth_version). Same bytes/version are a no-op; actual change increments version and writes audit atomically. No mutation retry.
+url: "{{baseUrl}}/account/avatar"
+method: PUT
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+      "imageBase64": "data:image/jpeg;base64,Xw2Avao9z",
+      "expectedVersion": 2100165139759103
+    }
+settings: {}
+examples: ./.resources/Save avatar.resources/examples
+order: 1000

@@ -1,0 +1,28 @@
+$kind: http-example
+name: Authentication required.
+request:
+  url: "{{baseUrl}}/account/avatar?expectedVersion=8868142015053823"
+  method: DELETE
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+    - key: Accept
+      value: application/json
+  queryParams:
+    expectedVersion: "8868142015053823"
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 401
+  statusText: Unauthorized
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "message": "string"
+      }
+order: 3000

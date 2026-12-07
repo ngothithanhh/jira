@@ -1,0 +1,23 @@
+$kind: http-example
+name: Avatar cleared. Read own avatar again to obtain current version.
+request:
+  url: "{{baseUrl}}/account/avatar?expectedVersion=8868142015053823"
+  method: DELETE
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+  queryParams:
+    expectedVersion: "8868142015053823"
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 204
+  statusText: No Content
+  headers:
+    Content-Type: text/plain
+  body:
+    type: text
+    content: ""
+order: 1000

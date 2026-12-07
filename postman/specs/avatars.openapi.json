@@ -1,0 +1,334 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "User avatars",
+    "version": "1.0.0",
+    "description": "Authenticated avatars stored as Base64 in a separate one-to-one table. Existing profile/user responses do not embed image bytes."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8086/api"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/users/{userId}/avatar": {
+      "get": {
+        "operationId": "readUserAvatar",
+        "summary": "Read avatar",
+        "description": "Self or SYSTEM_ADMIN can read directly. Otherwise requires projectId, VIEW_PROJECT there and target membership or project leadership. Authorization checked before avatar bytes. Response private/no-store; client cache separated by actor/project/user.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "in": "query",
+            "name": "projectId",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current avatar snapshot; absent image has null and version0 before first change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed data, invalid ID/version/image or body fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Avatar is outside visible user/project scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User does not exist after authorized lookup.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Avatar storage unavailable. Reload before another write.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/avatar": {
+      "put": {
+        "operationId": "saveMyAvatar",
+        "summary": "Save avatar",
+        "description": "Actor comes only from JWT. Strict JSON with JPEG data URL, decoded image <=128KiB and dimensions <=1024x1024. Server decodes and re-encodes a256x256 square thumbnail, stores canonical Base64, locks users row and compares expectedVersion against avatar version (not auth_version). Same bytes/version are a no-op; actual change increments version and writes audit atomically. No mutation retry.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAvatar"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current avatar snapshot; absent image has null and version0 before first change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed data, invalid ID/version/image or body fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Avatar version changed; read again, no automatic mutation retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds192KiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Avatar storage unavailable. Reload before another write.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "clearMyAvatar",
+        "summary": "Clear avatar",
+        "description": "Locks current users row and compares avatar expectedVersion. Clears image but retains row/version history to prevent ABA. Empty avatar is a no-op at matching version; otherwise increments version and audit in the same transaction.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "expectedVersion",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Avatar cleared. Read own avatar again to obtain current version."
+          },
+          "400": {
+            "description": "Malformed data, invalid ID/version/image or body fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Avatar version changed; read again, no automatic mutation retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Avatar storage unavailable. Reload before another write.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Avatar": {
+        "type": "object",
+        "required": [
+          "userId",
+          "avatarBase64",
+          "version"
+        ],
+        "properties": {
+          "userId": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "avatarBase64": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 174787,
+            "description": "Canonical JPEG data URL, or null for initials. No user credentials."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "SaveAvatar": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "imageBase64",
+          "expectedVersion"
+        ],
+        "properties": {
+          "imageBase64": {
+            "type": "string",
+            "minLength": 24,
+            "maxLength": 174787,
+            "pattern": "^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

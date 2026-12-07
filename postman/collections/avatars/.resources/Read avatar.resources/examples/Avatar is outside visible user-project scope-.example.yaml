@@ -1,0 +1,33 @@
+$kind: http-example
+name: Avatar is outside visible user/project scope.
+request:
+  url: "{{baseUrl}}/users/:userId/avatar?projectId=1273581693"
+  method: GET
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+    - key: Accept
+      value: application/json
+  queryParams:
+    projectId: "1273581693"
+  pathVariables:
+    - key: userId
+      value: "1273581693"
+      disabled: false
+      description: "(Required) "
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 403
+  statusText: Forbidden
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "message": "string"
+      }
+order: 4000

@@ -1,0 +1,31 @@
+{
+  "$kind": "http-request",
+  "name": "outsider-project-denied",
+  "order": 12000,
+  "method": "GET",
+  "url": "{{base_url}}/users/{{owner_id}}/avatar?projectId={{project_id}}",
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "auth": {
+    "type": "bearer",
+    "credentials": [
+      {
+        "key": "token",
+        "value": "{{outsider_token}}"
+      }
+    ]
+  },
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 403',()=>pm.response.to.have.status(403));\n"
+    }
+  ]
+}

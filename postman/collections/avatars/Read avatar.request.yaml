@@ -1,0 +1,16 @@
+$kind: http-request
+description: Self or SYSTEM_ADMIN can read directly. Otherwise requires projectId, VIEW_PROJECT there and target membership or project leadership. Authorization checked before avatar bytes. Response private/no-store; client cache separated by actor/project/user.
+url: "{{baseUrl}}/users/:userId/avatar?projectId=1273581693"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  projectId: "1273581693"
+pathVariables:
+  - key: userId
+    value: "1273581693"
+    disabled: false
+    description: "(Required) "
+settings: {}
+examples: ./.resources/Read avatar.resources/examples
+order: 1000

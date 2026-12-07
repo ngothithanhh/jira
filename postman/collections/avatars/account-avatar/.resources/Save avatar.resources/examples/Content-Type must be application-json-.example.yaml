@@ -1,0 +1,30 @@
+$kind: http-example
+name: Content-Type must be application/json.
+request:
+  url: "{{baseUrl}}/account/avatar"
+  method: PUT
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+    - key: Accept
+      value: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "imageBase64": "data:image/jpeg;base64,Xw2Avao9z",
+        "expectedVersion": 2100165139759103
+      }
+response:
+  statusCode: 415
+  statusText: Unsupported Media Type
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "message": "string"
+      }
+order: 6000

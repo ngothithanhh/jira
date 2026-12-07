@@ -1,0 +1,35 @@
+$kind: http-example
+name: Current avatar snapshot; absent image has null and version0 before first change.
+request:
+  url: "{{baseUrl}}/users/:userId/avatar?projectId=1273581693"
+  method: GET
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+    - key: Accept
+      value: application/json
+  queryParams:
+    projectId: "1273581693"
+  pathVariables:
+    - key: userId
+      value: "1273581693"
+      disabled: false
+      description: "(Required) "
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "userId": 677906496,
+        "avatarBase64": "string",
+        "version": 4966033557291007
+      }
+order: 1000
