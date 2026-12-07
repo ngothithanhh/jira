@@ -1,0 +1,31 @@
+$kind: http-example
+name: Sprint closed/invalid state, missing initial TO_DO, WIP exceeded, or database conflict
+request:
+  url: "{{baseUrl}}/issues"
+  method: POST
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+  body:
+    type: json
+    content: |-
+      {
+        "projectId": 868071629,
+        "issueTypeId": 1366227256,
+        "summary": "string",
+        "priority": "MEDIUM",
+        "description": "string",
+        "parentIssueId": 241661135,
+        "assigneeId": 493656629,
+        "sprintId": 2132874118
+      }
+response:
+  statusCode: 409
+  statusText: Conflict
+  headers:
+    Content-Type: text/plain
+  body:
+    type: text
+    content: ""
+order: 6000

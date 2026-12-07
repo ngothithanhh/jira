@@ -267,6 +267,47 @@ class PostgresRegressionIT {
         }
         assertThat(tokens.findByFamilyId(old.getFamilyId()).stream().filter(t -> !t.isRevoked()).count()).isLessThanOrEqualTo(1);
     }
+    // Tạo trực tiếp trong ACTIVE phải lưu người nhận, liên kết, audit và scope cùng transaction.
+    @Test void createAssignedIssueInsideSprintCommitsTogether() {
+        var recipient=createRecipient();var sprint=persistedSprint(SprintState.ACTIVE);tx(()->{metricService.start(sprint);return true;});
+        var request=createOptions(recipient.getUserId(),sprint.getSprintId());var result=issueService.createIssue(request);
+        assertThat(issues.findById(result.getIssueId()).orElseThrow().getAssignee().getUserId()).isEqualTo(recipient.getUserId());
+        assertThat(backlog.existsById(new SprintIssueId(sprint.getSprintId(),result.getIssueId()))).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from audit_logs where project_id=? and action in ('CREATE_ISSUE','ASSIGN_ISSUE','ADD_SPRINT_ISSUE')",Integer.class,project.getProjectId())).isEqualTo(3);
+        assertThat(reports.summary(sprint.getSprintId()).current().issueCount()).isEqualTo(1);
+    }
+    // Notification lỗi sau flush issue phải khôi phục cả counter; không để lại công việc tạo dở.
+    @Test void createNotificationFailureRollsBackIssueAndSequence() {
+        var recipient=createRecipient();var request=createOptions(recipient.getUserId(),null);
+        doThrow(new IllegalStateException("notification failure")).when(notifications).sendNotification(anyInt(),any(),any(),any(),anyString());
+        assertThatThrownBy(()->issueService.createIssue(request)).hasMessageContaining("notification failure");
+        assertThat(issues.count()).isZero();assertThat(jdbc.queryForObject("select issue_sequence from projects where project_id=?",Integer.class,project.getProjectId())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from audit_logs",Integer.class)).isZero();
+    }
+    // Lỗi lúc thêm sprint xảy ra sau tạo issue/audit nhưng rollback phải xóa mọi bản ghi mới.
+    @Test void createSprintLinkFailureRollsBackIssueAuditAndMetrics() {
+        var recipient=createRecipient();var sprint=persistedSprint(SprintState.FUTURE);var request=createOptions(recipient.getUserId(),sprint.getSprintId());
+        jdbc.execute("create function regression_reject_create_link() returns trigger language plpgsql as $$ begin raise exception 'create link failure'; end $$");
+        jdbc.execute("create trigger regression_reject_create_link before insert on sprint_issues for each row execute function regression_reject_create_link()");
+        try {
+            assertThatThrownBy(()->issueService.createIssue(request)).hasStackTraceContaining("create link failure");
+            assertThat(issues.count()).isZero();assertThat(backlog.count()).isZero();
+            assertThat(jdbc.queryForObject("select count(*) from audit_logs",Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("select issue_sequence from projects where project_id=?",Integer.class,project.getProjectId())).isZero();
+        }finally{jdbc.execute("drop trigger regression_reject_create_link on sprint_issues");jdbc.execute("drop function regression_reject_create_link()");}
+    }
+    /** Fixture chỉ trong DB test đã xác minh: người nhận là thành viên đúng project. */
+    private User createRecipient(){
+        var recipient=Fixtures.user(0);recipient.setEmail("recipient@test.invalid");recipient.setUserName("recipient");recipient=users.saveAndFlush(recipient);
+        var role=roleRows.saveAndFlush(Fixtures.role(0,"CREATE_RECIPIENT"));var member=new ProjectMember();member.setId(new ProjectMemberId(project.getProjectId(),recipient.getUserId()));member.setProject(project);member.setUser(recipient);member.setRole(role);members.saveAndFlush(member);return recipient;
+    }
+    /** Tạo dữ liệu đầu vào chuẩn, không gán type vào project; quyền được mock riêng trong DataJpaTest này. */
+    private CreateIssueRequest createOptions(Integer assignee,Integer sprint){
+        var type=new IssueType();type.setTypeName("Task");type=types.saveAndFlush(type);statuses.saveAndFlush(Fixtures.status(0,"To do",StatusCategory.TO_DO));
+        when(security.hasPermission(project.getProjectId(),PermissionName.CREATE_ISSUE)).thenReturn(true);when(security.hasPermission(project.getProjectId(),PermissionName.MANAGE_SPRINT)).thenReturn(true);
+        when(security.hasPermission(project.getProjectId(),PermissionName.VIEW_PROJECT)).thenReturn(true); var r=new CreateIssueRequest();r.setProjectId(project.getProjectId());r.setIssueTypeId(type.getIssueTypeId());r.setSummary("Atomic create");r.setPriority("MEDIUM");r.setAssigneeId(assignee);r.setSprintId(sprint);return r;
+    }
+
     // BUG-012: hai request tạo issue thật cùng lúc phải thành công và sinh hai mã khác nhau.
     @Test void concurrentIssueCreationMustReturnDistinctKeys() throws Exception {
         var barrier = new CyclicBarrier(2);

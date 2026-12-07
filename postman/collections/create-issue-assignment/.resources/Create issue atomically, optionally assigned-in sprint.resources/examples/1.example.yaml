@@ -1,0 +1,41 @@
+$kind: http-example
+name: Created; optional assignee persisted and optional sprint linked before commit
+request:
+  url: "{{baseUrl}}/issues"
+  method: POST
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+    - key: Accept
+      value: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "projectId": 868071629,
+        "issueTypeId": 1366227256,
+        "summary": "string",
+        "priority": "MEDIUM",
+        "description": "string",
+        "parentIssueId": 241661135,
+        "assigneeId": 493656629,
+        "sprintId": 2132874118
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "issueId": 1504692970,
+        "projectId": 1040998514,
+        "issueKey": "string",
+        "assigneeId": 1387722312,
+        "assigneeName": "string",
+        "version": 7295
+      }
+order: 1000

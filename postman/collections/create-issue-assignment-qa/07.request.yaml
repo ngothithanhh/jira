@@ -1,0 +1,19 @@
+{
+  "$kind": "http-request",
+  "name": "Linked active membership",
+  "order": 7000,
+  "method": "GET",
+  "url": "{{base_url}}/sprints/{{active_id}}/issues",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\npm.test('membership committed',()=>pm.expect(pm.response.json().some(i=>i.issueId===Number(pm.variables.get('active_issue')))).true);"
+    }
+  ]
+}

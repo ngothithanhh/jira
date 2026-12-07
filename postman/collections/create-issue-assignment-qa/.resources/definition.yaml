@@ -1,0 +1,20 @@
+{
+  "$kind": "collection",
+  "name": "Atomic create issue local PostgreSQL QA",
+  "auth": {
+    "type": "bearer",
+    "credentials": [
+      {
+        "key": "token",
+        "value": "{{token}}"
+      }
+    ]
+  },
+  "scripts": [
+    {
+      "type": "http:beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    }
+  ]
+}

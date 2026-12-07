@@ -42,11 +42,15 @@ public class IssueServiceImpl implements IssueService {
     private final jakarta.persistence.EntityManager entityManager;
     private final BoardWipPolicy boardWipPolicy;
     private final SprintMetricsService metrics;
+    private final SprintRepository sprintRepository;
+    private final com.example.jira.service.SprintService sprintService;
 
     /**
      * Dùng khi người dùng tạo issue; projectId, issueTypeId và parentIssueId là ID DB từ request.
      * Giữ kiểm quyền CREATE_ISSUE, sau đó khóa bản ghi projects cho đến khi transaction kết thúc.
      * Loại issue lấy từ danh mục chung issue_types; không cần gán vào project. Issue cha phải cùng project.
+     * assigneeId là users.user_id trong project, sprintId là sprints.sprint_id cùng project; cả hai có thể bỏ trống.
+     * Phân công cần EDIT_ISSUE, tạo vào sprint cần MANAGE_SPRINT. Kiểm lại quyền sau khóa rồi mới ghi dữ liệu.
      * Reporter là user đang đăng nhập, không lấy từ request; trạng thái đầu là TO_DO có statusId nhỏ nhất.
      * Chỉ sau khi đủ điều kiện mới đọc MAX(issue_number)/projects.issue_sequence, cấp số/mã và lưu cùng transaction.
      * Ví dụ hai lượt tạo trong P10 cùng chờ khóa project 10: lượt sau đọc counter sau khi lượt trước commit.
@@ -55,16 +59,27 @@ public class IssueServiceImpl implements IssueService {
     @Override
     @Transactional
     public IssueResponse createIssue(CreateIssueRequest request) {
+        // Không coi 0/âm là bỏ trống: chặn ID giả trước khi đọc dữ liệu hoặc cấp số issue.
+        validateOptionalCreateId(request.getAssigneeId(), "Người phụ trách");
+        validateOptionalCreateId(request.getSprintId(), "Sprint");
         // Chặn người không có quyền trước khi lấy khóa và đọc cấu hình tạo issue.
         if (!projectSecurity.hasPermission(request.getProjectId(), PermissionName.CREATE_ISSUE)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền tạo công việc trong dự án này!");
         }
+        if (request.getAssigneeId() != null) projectSecurity.requirePermission(request.getProjectId(), PermissionName.EDIT_ISSUE);
+        if (request.getSprintId() != null) projectSecurity.requirePermission(request.getProjectId(), PermissionName.MANAGE_SPRINT);
 
         // Khóa project thay vì khóa issue để cả project chưa có issue cũng cấp số tuần tự được.
         Project project = projectRepository.findByIdForUpdate(request.getProjectId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy dự án!"));
+        // Membership có thể vừa bị gỡ/đổi role lúc chờ khóa; làm mới trước kiểm toàn bộ quyền của request.
+        projectSecurity.requirePermissionAfterProjectLock(project, PermissionName.CREATE_ISSUE, entityManager);
+        if (request.getAssigneeId() != null) projectSecurity.requirePermission(project.getProjectId(), PermissionName.EDIT_ISSUE);
+        if (request.getSprintId() != null) projectSecurity.requirePermission(project.getProjectId(), PermissionName.MANAGE_SPRINT);
+        validateCreateSprint(project.getProjectId(), request.getSprintId());
         Issue issue = new Issue();
         issue.setProject(project);
+        issue.setAssignee(createAssignee(project.getProjectId(), request.getAssigneeId()));
 
         // issueTypeId là ID danh mục chung do người dùng chọn; FE chọn sẵn Task, BE vẫn kiểm ID tồn tại.
         IssueType issueType = issueTypeRepository.findById(request.getIssueTypeId())
@@ -113,10 +128,50 @@ public class IssueServiceImpl implements IssueService {
         issue.setStoryPoints(0);
 
         // Lưu issue rồi map response trong transaction; lỗi lưu/map đều rollback, không trả kết quả tạo dở.
-        IssueResponse response = saveResponse(issue);
+        saveResponse(issue);
         // Lưu phạm vi project cùng thay đổi nghiệp vụ; lỗi audit làm rollback, không tự retry.
         audit.logProjectAction("CREATE_ISSUE",EntityType.ISSUE,issue.getIssueId(),project.getProjectId(),"Tạo issue: "+issue.getIssueKey());
-        return response;
+        // Issue đã có ID sau flush. Thông báo/audit vẫn cùng transaction, lỗi ở bước sau rollback cả issue và counter.
+        if (request.getAssigneeId() != null) {
+            String actorName = reporter.getFullName() == null ? reporter.getUserName() : reporter.getFullName();
+            notificationService.sendNotification(request.getAssigneeId(), issue.getIssueId(), userId, NotificationType.ISSUE_ASSIGNED,
+                    actorName + " đã giao công việc " + issue.getIssueKey() + " cho bạn.");
+            audit.logProjectAction("ASSIGN_ISSUE",EntityType.ISSUE,issue.getIssueId(),project.getProjectId(),"Người nhận ID: null → "+request.getAssigneeId());
+        }
+        // Dùng lại luồng thêm sprint để giữ rank, audit và snapshot ACTIVE đúng quy tắc cũ; REQUIRED tham gia transaction tạo.
+        if (request.getSprintId() != null) sprintService.addIssueToSprint(request.getSprintId(), issue.getIssueId());
+        entityManager.flush();
+        return IssueMapper.toResponse(issue);
+    }
+
+    /** ID tùy chọn của form tạo: null là không chọn; số không dương trả400, chưa đọc/ghi DB. */
+    private void validateOptionalCreateId(Integer id, String label) {
+        if (id != null && id <= 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + " không hợp lệ");
+    }
+
+    /** Đang giữ khóa project; kiểm sprints.sprint_id thuộc project đang tạo trước khi cấp số/lưu issue. */
+    private void validateCreateSprint(int projectId, Integer sprintId) {
+        if (sprintId == null) return;
+        Sprint sprint = sprintRepository.findById(sprintId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy sprint"));
+        if (sprint.getProject().getProjectId() != projectId)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sprint phải thuộc cùng dự án");
+        // Đóng sprint dùng cùng khóa project. Refresh bỏ state đã đọc cũ, không cho tạo vào lịch sử CLOSED.
+        entityManager.refresh(sprint);
+        if (sprint.getState() != com.example.jira.enums.SprintState.FUTURE && sprint.getState() != com.example.jira.enums.SprintState.ACTIVE)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Sprint đã đóng hoặc không còn nhận công việc");
+    }
+
+    /** assigneeId là users.user_id; project lock giữ membership ổn định, user lock ngăn khóa tài khoản giữa kiểm tra và commit. */
+    private User createAssignee(int projectId, Integer assigneeId) {
+        if (assigneeId == null) return null;
+        projectMemberRepository.findByProject_ProjectIdAndUser_UserId(projectId, assigneeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Người phụ trách không còn thuộc dự án"));
+        User user = userRepository.findByIdForUpdate(assigneeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không tìm thấy người phụ trách"));
+        entityManager.refresh(user);
+        if (!user.isEnabled()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Người phụ trách đã bị khóa");
+        return user;
     }
 
     /**

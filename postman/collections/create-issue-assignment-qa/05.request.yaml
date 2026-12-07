@@ -1,0 +1,23 @@
+{
+  "$kind": "http-request",
+  "name": "Create assigned in active sprint",
+  "order": 5000,
+  "method": "POST",
+  "url": "{{base_url}}/issues",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 201',()=>pm.response.to.have.status(201));\npm.collectionVariables.set('active_issue',pm.response.json().issueId);"
+    }
+  ],
+  "body": {
+    "type": "json",
+    "content": " {\"projectId\":{{project_id}},\"issueTypeId\":{{task_id}},\"summary\":\"QA active\",\"priority\":\"MEDIUM\",\"assigneeId\":{{assignee_id}},\"sprintId\":{{active_id}}}"
+  }
+}

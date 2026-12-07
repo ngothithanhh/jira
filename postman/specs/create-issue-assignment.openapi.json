@@ -1,0 +1,165 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Create issue with optional assignment and sprint",
+    "version": "1.0.0",
+    "description": "Compatible optional fields. One transaction for issue, assignee, sprint membership, notification, audit and metrics. No automatic mutation retry or exactly-once guarantee."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8086/api"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "CreateIssue": {
+        "type": "object",
+        "required": [
+          "projectId",
+          "issueTypeId",
+          "summary",
+          "priority"
+        ],
+        "properties": {
+          "projectId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "issueTypeId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "HIGHEST",
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              "LOWEST"
+            ]
+          },
+          "parentIssueId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true
+          },
+          "assigneeId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "users.user_id; omitted/null means unassigned. Non-null requires EDIT_ISSUE and enabled member of this project."
+          },
+          "sprintId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "sprints.sprint_id; omitted/null means product backlog. Non-null requires MANAGE_SPRINT, same project and FUTURE/ACTIVE state."
+          }
+        }
+      },
+      "Issue": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "projectId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "issueKey": {
+            "type": "string"
+          },
+          "assigneeId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true
+          },
+          "assigneeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/issues": {
+      "post": {
+        "operationId": "createIssue",
+        "summary": "Create issue atomically, optionally assigned/in sprint",
+        "description": "Requires CREATE_ISSUE. Rechecks all requested permissions after locking the project; validates recipient membership/enabled and sprint scope/state before writing. Existing parent/type/default status/WIP/key rules preserved. Failure rolls back issue/counter/sprint link/notification/audit/metrics.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateIssue"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created; optional assignee persisted and optional sprint linked before commit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid optional ID, recipient is not an enabled member, or sprint belongs to another project"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Missing create/assignment/sprint permission; also when revoked while awaiting project lock"
+          },
+          "404": {
+            "description": "Project, type, parent or sprint not found"
+          },
+          "409": {
+            "description": "Sprint closed/invalid state, missing initial TO_DO, WIP exceeded, or database conflict"
+          }
+        }
+      }
+    }
+  }
+}

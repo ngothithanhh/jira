@@ -1,0 +1,11 @@
+$kind: collection
+description: Compatible optional fields. One transaction for issue, assignee, sprint membership, notification, audit and metrics. No automatic mutation retry or exactly-once guarantee.
+variables:
+  baseUrl: http://127.0.0.1:8086/api
+  bearerToken: ""
+auth:
+  - id: ef9e1654-1ee3-4825-8b1f-c6851e8b8c1c
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{bearerToken}}"

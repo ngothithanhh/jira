@@ -6,3 +6,5 @@ workflows:
       collection: ../postman/collections/project-workflows
     - spec: ../postman/specs/shared-issue-types.openapi.json
       collection: ../postman/collections/shared-issue-types
+    - spec: ../postman/specs/create-issue-assignment.openapi.json
+      collection: ../postman/collections/create-issue-assignment

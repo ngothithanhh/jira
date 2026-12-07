@@ -1,0 +1,23 @@
+{
+  "$kind": "http-request",
+  "name": "Disabled assignee",
+  "order": 16000,
+  "method": "POST",
+  "url": "{{base_url}}/issues",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 400',()=>pm.response.to.have.status(400));\n"
+    }
+  ],
+  "body": {
+    "type": "json",
+    "content": " {\"projectId\":{{project_id}},\"issueTypeId\":{{task_id}},\"summary\":\"QA rejected\",\"priority\":\"MEDIUM\",\"assigneeId\":{{disabled_id}}}"
+  }
+}

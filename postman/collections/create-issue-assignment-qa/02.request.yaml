@@ -1,0 +1,23 @@
+{
+  "$kind": "http-request",
+  "name": "Null options are optional",
+  "order": 2000,
+  "method": "POST",
+  "url": "{{base_url}}/issues",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 201',()=>pm.response.to.have.status(201));\npm.test('unassigned',()=>pm.expect(pm.response.json().assigneeId).eql(null));"
+    }
+  ],
+  "body": {
+    "type": "json",
+    "content": " {\"projectId\":{{project_id}},\"issueTypeId\":{{task_id}},\"summary\":\"QA null\",\"priority\":\"MEDIUM\",\"assigneeId\":null,\"sprintId\":null}"
+  }
+}

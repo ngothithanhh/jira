@@ -1,0 +1,28 @@
+{
+  "$kind": "http-request",
+  "name": "Assignment creates recipient notification",
+  "order": 9000,
+  "method": "GET",
+  "url": "{{base_url}}/notifications?unreadOnly=false",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\nconst rows=pm.response.json();pm.test('one notification for each initial assignment',()=>pm.expect(rows.filter(n=>n.issueId===Number(pm.variables.get('assigned_issue'))&&n.notificationType==='ISSUE_ASSIGNED').length).eql(1));"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "credentials": [
+      {
+        "key": "token",
+        "value": "{{assignee_token}}"
+      }
+    ]
+  }
+}

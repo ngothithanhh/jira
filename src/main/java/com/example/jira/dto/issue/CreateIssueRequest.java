@@ -17,4 +17,7 @@ public class CreateIssueRequest {
     private String priority;
     
     private Integer parentIssueId;
+    // ID users và sprints tùy chọn; null giữ cách tạo issue chưa phân công trong product backlog.
+    private Integer assigneeId;
+    private Integer sprintId;
 }
