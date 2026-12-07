@@ -42,6 +42,8 @@ aaPanel trên VPS bật proxy cache chung ở `http{}`. Site Scrum phải có `p
 
 ## Backup và rollback
 
+Bộ demo VietMart/OpsHub và quy trình chuyển sang DB riêng `scrum_demo_v2`: xem [demo-v2/README.md](demo-v2/README.md). `APP_DB_NAME` chỉ chọn DB cho backend, mặc định `scrum_prod`; không đổi DB khởi tạo của PostgreSQL hoặc tự di chuyển dữ liệu.
+
 Trước mỗi lần nâng cấp, lưu manifest/image ID hiện tại, `.env.production` quyền 600 và `pg_dump -Fc` của **scrum_prod** trong `/opt/scrum/backups`; kiểm archive có thể đọc. Giữ ít nhất bản ngay trước khi nâng cấp. Backup DB chứa cả attachment local và lịch sử; không đưa lên Git.
 
 Nếu BE/FE lỗi mà schema tương thích, sửa hai image tag về bản cũ rồi `up -d backend frontend` trong project scrum-prod. Không chạy song song hai bộ BE khi thiếu RAM. Nếu migration không tương thích, giữ bản backup hiện tại, dừng riêng BE/FE, phục hồi DB Scrum từ bản trước nâng cấp rồi chạy đúng image tương ứng. Không tự chạy down migration hoặc restore sang DB khác.

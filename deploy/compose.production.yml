@@ -30,7 +30,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DB_URL: jdbc:postgresql://postgres:5432/scrum_prod
+      DB_URL: jdbc:postgresql://postgres:5432/${APP_DB_NAME:-scrum_prod}
       DB_USER: scrum_app
       DB_PASSWORD: ${DB_PASSWORD:?required}
       DB_DDL_MODE: validate
