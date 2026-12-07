@@ -1,0 +1,16 @@
+$kind: http-request
+description: Project membership and VIEW_PROJECT required for reads; MANAGE_WORKFLOW for writes. SYSTEM_ADMIN and project lead use existing project policy. Project lock serializes rule writes with issue status changes. Empty rules never fall back to templates.
+url: "{{baseUrl}}/projects/:projectId/workflows/rules/:ruleId"
+method: DELETE
+pathVariables:
+  - key: projectId
+    value: "762590072"
+    disabled: false
+    description: "(Required) "
+  - key: ruleId
+    value: "762590072"
+    disabled: false
+    description: "(Required) "
+settings: {}
+examples: ./.resources/deleteProjectWorkflowRule.resources/examples
+order: 3000

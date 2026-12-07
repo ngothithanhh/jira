@@ -1,0 +1,28 @@
+{
+  "$kind": "http-request",
+  "name": "Other project edge preserved",
+  "order": 10000,
+  "method": "GET",
+  "url": "{{base_url}}/projects/{{foreign_project_id}}/workflows/rules",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\npm.test('B unaffected',()=>pm.expect(pm.response.json().some(r=>r.ruleId===Number(pm.variables.get('foreign_rule_id')))).true);"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "credentials": [
+      {
+        "key": "token",
+        "value": "{{outsider_token}}"
+      }
+    ]
+  }
+}

@@ -70,7 +70,7 @@ class SystemSmokeIT {
         JsonNode todo=call("POST","/api/issue-statuses",token,Map.of("statusName","Smoke Todo","statusCategory","TO_DO"),200);
         JsonNode done=call("POST","/api/issue-statuses",token,Map.of("statusName","Smoke Completed","statusCategory","DONE"),200);
         int todoId=todo.path("statusId").asInt(),doneId=done.path("statusId").asInt();
-        call("POST","/api/workflows/rules",token,Map.of("fromStatusId",todoId,"toStatusId",doneId),201);
+        call("POST","/api/projects/"+projectId+"/workflows/rules",token,Map.of("fromStatusId",todoId,"toStatusId",doneId),201);
         JsonNode created=call("POST","/api/issues",token,Map.of("projectId",projectId,"issueTypeId",typeId,"summary","HTTP smoke issue","priority","HIGH"),201);
         int issueId=created.path("issueId").asInt(); assertThat(created.path("issueKey").asText()).isEqualTo("SMOKE-1"); assertThat(created.path("assigneeId").isNull()).isTrue();
         JsonNode estimated=call("PUT","/api/issues/"+issueId,token,Map.of("storyPoints",5),200);

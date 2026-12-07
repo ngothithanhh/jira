@@ -90,7 +90,7 @@ class PostgresRegressionIT {
             SprintMetricsService.class, ScrumReportService.class, AccountManagementService.class,
             ProjectMemberServiceImpl.class, UserRoleServiceImpl.class, com.example.jira.security.GlobalSecurity.class,
             com.example.jira.security.CustomUserDetailsService.class, IssueCommentServiceImpl.class,
-            NotificationInboxService.class, AdminQueryService.class, ProjectAuditQueryService.class, DatabaseSeeder.class, IssueAttachmentServiceImpl.class,ProjectIssueTypeServiceImpl.class,WorkflowRuleServiceImpl.class,IssueStatusServiceImpl.class,IssueTypeServiceImpl.class,AdminUserQueryService.class,com.example.jira.security.AdminRoleLock.class,AdminRoleQueryService.class,PermissionServiceImpl.class,RolePermissionServiceImpl.class,ProjectServiceImpl.class,ProjectStatsRepository.class})
+            NotificationInboxService.class, AdminQueryService.class, ProjectAuditQueryService.class, DatabaseSeeder.class, IssueAttachmentServiceImpl.class,ProjectIssueTypeServiceImpl.class,WorkflowRuleServiceImpl.class,ProjectWorkflowService.class,IssueStatusServiceImpl.class,IssueTypeServiceImpl.class,AdminUserQueryService.class,com.example.jira.security.AdminRoleLock.class,AdminRoleQueryService.class,PermissionServiceImpl.class,RolePermissionServiceImpl.class,ProjectServiceImpl.class,ProjectStatsRepository.class})
     static class Config {
         // Cleanup container chạy khi context đóng; local cluster do script dừng sau khi Maven kết thúc.
         @Bean org.springframework.beans.factory.DisposableBean postgresCleanup() {
@@ -128,6 +128,8 @@ class PostgresRegressionIT {
     @Autowired IssueTypeRepository types;
     @Autowired ProjectIssueTypeRepository projectTypes;
     @Autowired WorkflowRuleRepository workflow;
+    @Autowired ProjectWorkflowRuleRepository projectWorkflow;
+    @Autowired ProjectWorkflowService projectWorkflowService;
     @Autowired BoardServiceImpl boardService;
     @Autowired SprintServiceImpl sprintService;
     @Autowired IssueServiceImpl issueService;
@@ -291,7 +293,7 @@ class PostgresRegressionIT {
         var other = Fixtures.user(0); other.setEmail("assignee@test.invalid"); other = users.saveAndFlush(other);
         var from = statuses.saveAndFlush(Fixtures.status(0, "To Do", StatusCategory.TO_DO));
         var to = statuses.saveAndFlush(Fixtures.status(0, "Doing", StatusCategory.IN_PROGRESS));
-        var rule = new WorkflowRule(); rule.setFromStatus(from); rule.setToStatus(to); workflow.saveAndFlush(rule);
+        var rule = new ProjectWorkflowRule(); rule.setProject(project); rule.setFromStatus(from); rule.setToStatus(to); projectWorkflow.saveAndFlush(rule);
         issue.setStatus(from); issue.setAssignee(other); issue = issues.saveAndFlush(issue);
         when(security.hasPermission(project.getProjectId(), PermissionName.EDIT_ISSUE)).thenReturn(true);
         doThrow(new IllegalStateException("notification unavailable")).when(notifications)
@@ -354,7 +356,7 @@ class PostgresRegressionIT {
         var issue = persistedIssue(); var from = statuses.saveAndFlush(Fixtures.status(0,"Todo",StatusCategory.TO_DO));
         var done = statuses.saveAndFlush(Fixtures.status(0,"Completed",StatusCategory.DONE));
         issue.setStatus(from); issue = issues.saveAndFlush(issue);
-        var rule = new WorkflowRule(); rule.setFromStatus(from); rule.setToStatus(done); workflow.saveAndFlush(rule);
+        var rule = new ProjectWorkflowRule(); rule.setProject(project); rule.setFromStatus(from); rule.setToStatus(done); projectWorkflow.saveAndFlush(rule);
         var sprint = persistedSprint(SprintState.FUTURE); int id = issue.getIssueId(), projectId = project.getProjectId(), callerId = caller.getUserId();
         when(security.hasPermission(eq(projectId),any())).thenReturn(true);
         var snapshot = new CountDownLatch(1); var release = new CountDownLatch(1); var writerAtLock = new CountDownLatch(1);
@@ -592,10 +594,28 @@ class PostgresRegressionIT {
         try { return boardCardService.move(fixture.board().getBoardId(),issue.getIssueId(),moveRequest(fixture,issue)); }
         finally { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
     }
+    /** Rule của project khác không cho phép kéo thẻ; xóa cạnh đang dùng cũng không để status/rank commit dở. */
+    @Test void projectWorkflowDeletionSerializesWithBoardMove() throws Exception {
+        var fixture=moveFixture(0);int projectId=project.getProjectId(),issueId=fixture.issue().getIssueId();
+        int ruleId=projectWorkflow.findByProject_ProjectIdOrderByRuleId(projectId).get(0).getRuleId();
+        var pool=Executors.newSingleThreadExecutor();var pending=new java.util.concurrent.atomic.AtomicReference<java.util.concurrent.Future<?>>();
+        try {
+            tx(()->{
+                projects.findByIdForUpdate(projectId).orElseThrow();
+                pending.set(pool.submit(()->assertThatThrownBy(()->authenticatedMove(fixture,fixture.issue())).isInstanceOf(org.springframework.web.server.ResponseStatusException.class)));
+                // Lượt move phải chờ khóa project; không được hoàn tất bằng rule vừa đọc trước transaction xóa.
+                assertThatThrownBy(()->pending.get().get(150,TimeUnit.MILLISECONDS)).isInstanceOf(java.util.concurrent.TimeoutException.class);
+                projectWorkflowService.delete(projectId,ruleId);return null;
+            });
+            pending.get().get(15,TimeUnit.SECONDS);
+            assertThat(issues.findById(issueId).orElseThrow().getStatus().getStatusId()).isEqualTo(fixture.issue().getStatus().getStatusId());
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM issue_transitions",Integer.class)).isZero();assertThat(boardRanks.count()).isZero();
+        } finally {pool.shutdownNow();}
+    }
     private MoveFixture moveFixture(int limit) {
         var issue = persistedIssue(); var from = statuses.saveAndFlush(Fixtures.status(0,"Todo",StatusCategory.TO_DO));
         var to = statuses.saveAndFlush(Fixtures.status(0,"Doing",StatusCategory.IN_PROGRESS)); issue.setStatus(from); issue = issues.saveAndFlush(issue);
-        var rule = new WorkflowRule(); rule.setFromStatus(from); rule.setToStatus(to); workflow.saveAndFlush(rule);
+        var rule = new ProjectWorkflowRule(); rule.setProject(project); rule.setFromStatus(from); rule.setToStatus(to); projectWorkflow.saveAndFlush(rule);
         var board = persistedBoard("Team"); var column = persistedColumn(board,"Doing",1); column.setWipLimit(limit); column = columns.saveAndFlush(column);
         var mapping = new BoardColumnStatus(); mapping.setId(new BoardColumnStatusId(column.getColumnId(),to.getStatusId())); mapping.setBoardColumn(column); mapping.setIssueStatus(to); boardMappings.saveAndFlush(mapping);
         when(security.hasPermission(eq(project.getProjectId()),any())).thenReturn(true);
@@ -750,7 +770,7 @@ class PostgresRegressionIT {
         var a = persistedIssue(); var b = additionalIssue(2); var from = statuses.saveAndFlush(Fixtures.status(0,"Todo",StatusCategory.TO_DO));
         var done = statuses.saveAndFlush(Fixtures.status(0,"Completed",StatusCategory.DONE));
         a.setStatus(from); a.setStoryPoints(5); a = issues.saveAndFlush(a); b.setStatus(from); b.setStoryPoints(3); b = issues.saveAndFlush(b);
-        var rule = new WorkflowRule(); rule.setFromStatus(from); rule.setToStatus(done); workflow.saveAndFlush(rule);
+        var rule = new ProjectWorkflowRule(); rule.setProject(project); rule.setFromStatus(from); rule.setToStatus(done); projectWorkflow.saveAndFlush(rule);
         var sprint = persistedSprint(SprintState.FUTURE); saveLink(sprint,a); saveLink(sprint,b);
         int projectId = project.getProjectId(), sprintId = sprint.getSprintId(); when(security.hasPermission(eq(projectId),any())).thenReturn(true);
         sprintService.startSprint(sprintId);

@@ -1,0 +1,23 @@
+{
+  "$kind": "http-request",
+  "name": "Create own project edge",
+  "order": 1000,
+  "method": "POST",
+  "url": "{{base_url}}/projects/{{project_id}}/workflows/rules",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 201',()=>pm.response.to.have.status(201));\npm.test('correct project',()=>pm.expect(pm.response.json().projectId).eql(Number(pm.variables.get('project_id'))));pm.collectionVariables.set('rule_id',pm.response.json().ruleId);"
+    }
+  ],
+  "body": {
+    "type": "json",
+    "content": "{\"fromStatusId\":{{from_id}},\"toStatusId\":{{to_id}}}"
+  }
+}

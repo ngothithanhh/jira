@@ -20,6 +20,7 @@ public class IssueStatusServiceImpl implements IssueStatusService {
     private final IssueRepository issueRepository;
     private final BoardColumnStatusRepository mappings;
     private final WorkflowRuleRepository rules;
+    private final ProjectWorkflowRuleRepository projectRules;
     private final IssueTransitionRepository transitions;
 
     /** Chỉ đọc danh mục chung; category từ DB quyết định ý nghĩa TODO/đang làm/hoàn thành. */
@@ -51,7 +52,8 @@ public class IssueStatusServiceImpl implements IssueStatusService {
         globalSecurity.assertSystemAdmin();
         issueStatusRepository.findById(id).orElseThrow(()->new NotFoundException("Không tìm thấy trạng thái"));
         if(issueRepository.existsByStatus_StatusId(id))throw new ConflictException("Trạng thái đang có công việc sử dụng");
-        if(mappings.existsByIssueStatus_StatusId(id)||rules.existsByFromStatus_StatusIdOrToStatus_StatusId(id,id)
+        // Cạnh riêng của bất kỳ project nào cũng giữ status; không dọn rule hộ người xóa danh mục.
+        if(mappings.existsByIssueStatus_StatusId(id)||rules.existsByFromStatus_StatusIdOrToStatus_StatusId(id,id)||projectRules.existsByFromStatus_StatusIdOrToStatus_StatusId(id,id)
             ||transitions.existsByFromStatus_StatusIdOrToStatus_StatusId(id,id))
             throw new ConflictException("Trạng thái còn mapping, workflow hoặc lịch sử sử dụng");
         issueStatusRepository.deleteById(id);issueStatusRepository.flush();

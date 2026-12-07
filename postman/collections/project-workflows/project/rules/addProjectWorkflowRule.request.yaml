@@ -1,0 +1,22 @@
+$kind: http-request
+description: Project membership and VIEW_PROJECT required for reads; MANAGE_WORKFLOW for writes. SYSTEM_ADMIN and project lead use existing project policy. Project lock serializes rule writes with issue status changes. Empty rules never fall back to templates.
+url: "{{baseUrl}}/projects/:projectId/workflows/rules"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+pathVariables:
+  - key: projectId
+    value: "762590072"
+    disabled: false
+    description: "(Required) "
+body:
+  type: json
+  content: |-
+    {
+      "fromStatusId": 1,
+      "toStatusId": 2
+    }
+settings: {}
+examples: ./.resources/addProjectWorkflowRule.resources/examples
+order: 2000

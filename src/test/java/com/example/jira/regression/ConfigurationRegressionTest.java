@@ -189,9 +189,15 @@ class ConfigurationRegressionTest {
         @Mock GlobalSecurity globalSecurity;
         @Mock IssueStatusRepository statuses;
         @Mock IssueRepository issues;
-        @Mock BoardColumnStatusRepository mappings; @Mock WorkflowRuleRepository rules; @Mock IssueTransitionRepository transitions;
+        @Mock BoardColumnStatusRepository mappings; @Mock WorkflowRuleRepository rules; @Mock ProjectWorkflowRuleRepository projectRules; @Mock IssueTransitionRepository transitions;
         @InjectMocks IssueStatusServiceImpl service;
         @BeforeEach void existingStatus(){lenient().when(statuses.findById(3)).thenReturn(Optional.of(Fixtures.status(3,"Done",StatusCategory.DONE)));}
+        // Dù không còn rule mẫu, rule riêng project vẫn phải giữ status khỏi bị xóa.
+        @Test void projectWorkflowReferencePreventsStatusDeletion(){
+            when(projectRules.existsByFromStatus_StatusIdOrToStatus_StatusId(3,3)).thenReturn(true);
+            assertThatThrownBy(()->service.deleteStatus(3)).isInstanceOf(com.example.jira.exception.ConflictException.class);
+            verify(statuses,never()).deleteById(anyInt());
+        }
         // Nhóm không đổi sau tạo; từ chối trước sửa tên để bảo toàn ý nghĩa lịch sử Scrum.
         @Test void categoryIsImmutableAndRenamePreservesLinks() {
             assertThatThrownBy(()->service.updateStatus(3,statusRequest("Reopened",StatusCategory.TO_DO))).hasMessageContaining("cố định");

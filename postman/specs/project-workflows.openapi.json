@@ -1,0 +1,514 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Project workflows",
+    "version": "1.0.0",
+    "description": "Global /workflows/rules remains the template for NEW projects only. Existing projects receive a migration snapshot. Issue/board transitions enforce only project_workflow_rules."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8086/api"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/projects/{projectId}/workflows/rules": {
+      "get": {
+        "operationId": "listProjectWorkflow",
+        "summary": "listProjectWorkflow",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "description": "Project membership and VIEW_PROJECT required for reads; MANAGE_WORKFLOW for writes. SYSTEM_ADMIN and project lead use existing project policy. Project lock serializes rule writes with issue status changes. Empty rules never fall back to templates.",
+        "responses": {
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Project permission denied"
+          },
+          "404": {
+            "description": "Project, rule or status not found"
+          },
+          "400": {
+            "description": "Invalid ID or input"
+          },
+          "200": {
+            "description": "Project-scoped data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "ruleId",
+                      "projectId",
+                      "fromStatus",
+                      "toStatus"
+                    ],
+                    "properties": {
+                      "ruleId": {
+                        "type": "integer",
+                        "format": "int32",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "projectId": {
+                        "type": "integer",
+                        "format": "int32",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "fromStatus": {
+                        "type": "object",
+                        "required": [
+                          "statusId",
+                          "statusName",
+                          "statusCategory"
+                        ],
+                        "properties": {
+                          "statusId": {
+                            "type": "integer",
+                            "format": "int32",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "statusName": {
+                            "type": "string"
+                          },
+                          "statusCategory": {
+                            "type": "string",
+                            "enum": [
+                              "TO_DO",
+                              "IN_PROGRESS",
+                              "DONE"
+                            ]
+                          }
+                        }
+                      },
+                      "toStatus": {
+                        "type": "object",
+                        "required": [
+                          "statusId",
+                          "statusName",
+                          "statusCategory"
+                        ],
+                        "properties": {
+                          "statusId": {
+                            "type": "integer",
+                            "format": "int32",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "statusName": {
+                            "type": "string"
+                          },
+                          "statusCategory": {
+                            "type": "string",
+                            "enum": [
+                              "TO_DO",
+                              "IN_PROGRESS",
+                              "DONE"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addProjectWorkflowRule",
+        "summary": "addProjectWorkflowRule",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "description": "Project membership and VIEW_PROJECT required for reads; MANAGE_WORKFLOW for writes. SYSTEM_ADMIN and project lead use existing project policy. Project lock serializes rule writes with issue status changes. Empty rules never fall back to templates.",
+        "responses": {
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Project permission denied"
+          },
+          "404": {
+            "description": "Project, rule or status not found"
+          },
+          "400": {
+            "description": "Invalid ID or input"
+          },
+          "201": {
+            "description": "Committed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ruleId",
+                    "projectId",
+                    "fromStatus",
+                    "toStatus"
+                  ],
+                  "properties": {
+                    "ruleId": {
+                      "type": "integer",
+                      "format": "int32",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "projectId": {
+                      "type": "integer",
+                      "format": "int32",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "fromStatus": {
+                      "type": "object",
+                      "required": [
+                        "statusId",
+                        "statusName",
+                        "statusCategory"
+                      ],
+                      "properties": {
+                        "statusId": {
+                          "type": "integer",
+                          "format": "int32",
+                          "minimum": 1,
+                          "maximum": 2147483647
+                        },
+                        "statusName": {
+                          "type": "string"
+                        },
+                        "statusCategory": {
+                          "type": "string",
+                          "enum": [
+                            "TO_DO",
+                            "IN_PROGRESS",
+                            "DONE"
+                          ]
+                        }
+                      }
+                    },
+                    "toStatus": {
+                      "type": "object",
+                      "required": [
+                        "statusId",
+                        "statusName",
+                        "statusCategory"
+                      ],
+                      "properties": {
+                        "statusId": {
+                          "type": "integer",
+                          "format": "int32",
+                          "minimum": 1,
+                          "maximum": 2147483647
+                        },
+                        "statusName": {
+                          "type": "string"
+                        },
+                        "statusCategory": {
+                          "type": "string",
+                          "enum": [
+                            "TO_DO",
+                            "IN_PROGRESS",
+                            "DONE"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This directed edge already exists in this project"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "fromStatusId",
+                  "toStatusId"
+                ],
+                "properties": {
+                  "fromStatusId": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "toStatusId": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                }
+              },
+              "example": {
+                "fromStatusId": 1,
+                "toStatusId": 2
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/workflows/rules/{ruleId}": {
+      "delete": {
+        "operationId": "deleteProjectWorkflowRule",
+        "summary": "deleteProjectWorkflowRule",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "description": "Project membership and VIEW_PROJECT required for reads; MANAGE_WORKFLOW for writes. SYSTEM_ADMIN and project lead use existing project policy. Project lock serializes rule writes with issue status changes. Empty rules never fall back to templates.",
+        "responses": {
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Project permission denied"
+          },
+          "404": {
+            "description": "Project, rule or status not found"
+          },
+          "400": {
+            "description": "Invalid ID or input"
+          },
+          "204": {
+            "description": "Committed"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/workflows/allowed-transitions": {
+      "get": {
+        "operationId": "listProjectTransitions",
+        "summary": "listProjectTransitions",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "currentStatusId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "description": "Project membership and VIEW_PROJECT required for reads; MANAGE_WORKFLOW for writes. SYSTEM_ADMIN and project lead use existing project policy. Project lock serializes rule writes with issue status changes. Empty rules never fall back to templates.",
+        "responses": {
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Project permission denied"
+          },
+          "404": {
+            "description": "Project, rule or status not found"
+          },
+          "400": {
+            "description": "Invalid ID or input"
+          },
+          "200": {
+            "description": "Project-scoped data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "statusId",
+                      "statusName",
+                      "statusCategory"
+                    ],
+                    "properties": {
+                      "statusId": {
+                        "type": "integer",
+                        "format": "int32",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "statusName": {
+                        "type": "string"
+                      },
+                      "statusCategory": {
+                        "type": "string",
+                        "enum": [
+                          "TO_DO",
+                          "IN_PROGRESS",
+                          "DONE"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workflows/allowed-transitions": {
+      "get": {
+        "operationId": "legacyProjectTransitions",
+        "summary": "legacyProjectTransitions",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "currentStatusId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "description": "Project membership and VIEW_PROJECT required for reads; MANAGE_WORKFLOW for writes. SYSTEM_ADMIN and project lead use existing project policy. Project lock serializes rule writes with issue status changes. Empty rules never fall back to templates.",
+        "responses": {
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Project permission denied"
+          },
+          "404": {
+            "description": "Project, rule or status not found"
+          },
+          "400": {
+            "description": "Invalid ID or input"
+          },
+          "200": {
+            "description": "Project-scoped data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "statusId",
+                      "statusName",
+                      "statusCategory"
+                    ],
+                    "properties": {
+                      "statusId": {
+                        "type": "integer",
+                        "format": "int32",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "statusName": {
+                        "type": "string"
+                      },
+                      "statusCategory": {
+                        "type": "string",
+                        "enum": [
+                          "TO_DO",
+                          "IN_PROGRESS",
+                          "DONE"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

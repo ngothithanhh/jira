@@ -20,7 +20,7 @@ public class WorkflowRuleServiceImpl implements WorkflowRuleService {
     private final WorkflowRuleRepository workflowRuleRepository;
     private final IssueStatusRepository issueStatusRepository;
 
-    /** Rule dùng chung toàn hệ thống; map hai status trong transaction để không phát sinh lazy-load lỗi khi OSIV=false. */
+    /** Bộ mẫu chỉ sao chép khi tạo project; đọc trong transaction để không phát sinh lazy-load lỗi khi OSIV=false. */
     @Override @Transactional(readOnly=true)
     public List<WorkflowRuleResponse> getAllRules(){return workflowRuleRepository.findAll().stream().map(WorkflowRuleMapper::toResponse).toList();}
 
@@ -46,7 +46,7 @@ public class WorkflowRuleServiceImpl implements WorkflowRuleService {
         workflowRuleRepository.delete(rule);workflowRuleRepository.flush();
     }
 
-    /** Issue editor/board đọc các đích được phép; không cần quyền sửa cấu hình toàn hệ thống. */
+    /** Chỉ tra bộ mẫu cho caller nội bộ cũ; API issue/board phải dùng ProjectWorkflowService.allowed với project rõ ràng. */
     @Override @Transactional(readOnly=true)
     public List<IssueStatusResponse> getAllowedNextStatuses(int currentStatusId){
         return workflowRuleRepository.findByFromStatus_StatusId(currentStatusId).stream().map(rule->IssueStatusMapper.toResponse(rule.getToStatus())).toList();

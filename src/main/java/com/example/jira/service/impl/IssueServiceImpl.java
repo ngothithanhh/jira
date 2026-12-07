@@ -39,7 +39,7 @@ public class IssueServiceImpl implements IssueService {
     private final ProjectMemberRepository projectMemberRepository;
     private final IssueTransitionRepository issueTransitionRepository;
     private final NotificationService notificationService;
-    private final WorkflowRuleRepository workflowRuleRepository;
+    private final ProjectWorkflowRuleRepository workflowRuleRepository;
     private final jakarta.persistence.EntityManager entityManager;
     private final BoardWipPolicy boardWipPolicy;
     private final SprintMetricsService metrics;
@@ -212,7 +212,7 @@ public class IssueServiceImpl implements IssueService {
 
     /**
      * Dùng khi chuyển trạng thái; issueId là ID issues, statusId là ID issue_statuses đích từ request.
-     * Giữ EDIT_ISSUE và kiểm cặp trạng thái nguồn/đích trong workflow_rules trước khi ghi.
+     * Giữ EDIT_ISSUE và kiểm project/nguồn/đích trong project_workflow_rules trước khi ghi.
      * Gửi lại trạng thái hiện tại trả ngay, không ghi lịch sử/thông báo; không coi đây là chống trùng mọi request.
      * Lưu issue_transitions (issue, nguồn, đích, user, thời điểm), rồi đổi issues.status/updated_at và tạo notification.
      * Cả ba loại bản ghi dùng chung transaction; lỗi notification hoặc version làm rollback toàn bộ.
@@ -230,6 +230,8 @@ public class IssueServiceImpl implements IssueService {
         }
         // Trạng thái quyết định scope product backlog; phải khóa chung trước kiểm tra hoặc thay đổi status.
         lockAndRefresh(issue);
+        // Chờ khóa có thể gặp membership bị gỡ; kiểm lại quyền trước cả nhánh giữ nguyên trạng thái.
+        projectSecurity.requirePermissionAfterProjectLock(issue.getProject(),PermissionName.EDIT_ISSUE,entityManager);
         IssueStatus toStatus = issueStatusRepository.findById(statusId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Trạng thái không hợp lệ!"));
 
@@ -237,7 +239,8 @@ public class IssueServiceImpl implements IssueService {
         if (issue.getStatus() != null && issue.getStatus().getStatusId() == statusId) {
             return IssueMapper.toResponse(issue);
         }
-        if (issue.getStatus() == null || !workflowRuleRepository.existsByFromStatus_StatusIdAndToStatus_StatusId(issue.getStatus().getStatusId(), statusId)) {
+        // Sau khi chờ khóa, đọc lại quyền trên project thật của issue; rule của project khác không cấp quyền chuyển.
+        if (issue.getStatus() == null || !workflowRuleRepository.existsByProject_ProjectIdAndFromStatus_StatusIdAndToStatus_StatusId(issue.getProject().getProjectId(),issue.getStatus().getStatusId(), statusId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chuyển đổi trạng thái không hợp lệ theo quy trình (Workflow)!");
         }
         // Dùng chung chính sách WIP với kéo board để đổi status trực tiếp không đi vòng giới hạn cột.

@@ -29,6 +29,7 @@ class ProjectRegressionTest {
     @AfterEach void clearIdentity() { SecurityContextHolder.clearContext(); }
     @Nested @ExtendWith(MockitoExtension.class)
     class Projects {
+        @Mock ProjectWorkflowRuleRepository workflowRules;
         @Mock ProjectRepository projects;
         @Mock UserRepository users;
         @Spy ProjectMapper mapper = new ProjectMapper();

@@ -1,0 +1,19 @@
+{
+  "$kind": "http-request",
+  "name": "Issue transition uses project edge",
+  "order": 16000,
+  "method": "PUT",
+  "url": "{{base_url}}/issues/{{issue_id}}/status?statusId={{to_id}}",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\npm.test('issue now complete',()=>pm.expect(pm.response.json().statusId).eql(Number(pm.variables.get('to_id'))));"
+    }
+  ]
+}

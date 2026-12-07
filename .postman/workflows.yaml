@@ -2,3 +2,5 @@ workflows:
   syncSpecToCollection:
     - spec: ../postman/specs/avatars.openapi.json
       collection: ../postman/collections/avatars
+    - spec: ../postman/specs/project-workflows.openapi.json
+      collection: ../postman/collections/project-workflows

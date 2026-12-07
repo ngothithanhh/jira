@@ -1,0 +1,19 @@
+{
+  "$kind": "http-request",
+  "name": "Current source allowed",
+  "order": 5000,
+  "method": "GET",
+  "url": "{{base_url}}/projects/{{project_id}}/workflows/allowed-transitions?currentStatusId={{from_id}}",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 200',()=>pm.response.to.have.status(200));\npm.test('project edge present',()=>pm.expect(pm.response.json().some(s=>s.statusId===Number(pm.variables.get('to_id')))).true);"
+    }
+  ]
+}

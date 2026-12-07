@@ -17,6 +17,7 @@ import java.util.List;
 public class WorkflowController {
 
     private final WorkflowRuleService workflowRuleService;
+    private final com.example.jira.service.impl.ProjectWorkflowService projectWorkflow;
 
     @GetMapping("/rules")
     public ResponseEntity<List<WorkflowRuleResponse>> getAllRules() {
@@ -35,7 +36,8 @@ public class WorkflowController {
     }
 
     @GetMapping("/allowed-transitions")
-    public ResponseEntity<List<IssueStatusResponse>> getAllowedNextStatuses(@RequestParam int currentStatusId) {
-        return ResponseEntity.ok(workflowRuleService.getAllowedNextStatuses(currentStatusId));
+    public ResponseEntity<List<IssueStatusResponse>> getAllowedNextStatuses(@RequestParam(defaultValue="0") int currentStatusId,@RequestParam(defaultValue="0") int projectId) {
+        // Client cũ phải khai project rõ ràng; không trả bộ mẫu như quy tắc đang áp dụng cho mọi project.
+        return ResponseEntity.ok(projectWorkflow.allowed(projectId,currentStatusId));
     }
 }

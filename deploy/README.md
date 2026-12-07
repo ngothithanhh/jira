@@ -56,6 +56,10 @@ Nếu BE/FE lỗi mà schema tương thích, sửa hai image tag về bản cũ 
 
 Nếu triển khai đầu lỗi, giữ DB/log để kiểm tra, cho riêng site Scrum trả bảo trì và dừng container BE/FE của Scrum. Không dùng `down -v`. Chỉ phục hồi file site Scrum từ backup, `nginx -t` rồi reload; các site cũ giữ nguyên.
 
+## Phát hành workflow theo dự án
+
+Workflow theo dự án phát hành theo [hướng dẫn riêng](../docs/PROJECT_WORKFLOWS.md): backup DB runtime, bảo trì riêng Scrum, dừng BE trước migrate017 rồi triển khai BE/FE cùng phiên bản. Kiểm ledger/tập cạnh legacy/quyền PM trước mở site. Không rollback về BE cũ sau khi có sửa rule riêng mà chưa đối chiếu dữ liệu. Không thay DB/mail config hoặc dịch vụ khác.
+
 ## Phát hành hộp xác nhận chuyển sprint
 
 Theo [hợp đồng chuyển sprint](../docs/SPRINT_MOVE_CONFIRMATION.md), phát hành BE có endpoint atomic trước FE hoặc cùng cửa sổ bảo trì riêng site Scrum. Không cần migration; giữ DB, mail và các biến môi trường khác. Chỉ đổi hai image BE/FE, kiểm image ID thực chạy, health, private API và trang đăng nhập trước mở proxy. Trên QA riêng đã kiểm rollback, tranh khóa và thu hồi quyền; trên VPS chỉ kiểm đọc/mở hộp rồi Hủy, không chuyển task demo tự động.

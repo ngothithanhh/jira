@@ -1,0 +1,57 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/projects/:projectId/workflows/rules"
+  method: GET
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+    - key: Accept
+      value: application/json
+  pathVariables:
+    - key: projectId
+      value: "762590072"
+      disabled: false
+      description: "(Required) "
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      [
+        {
+          "ruleId": 1118468719,
+          "projectId": 1056126986,
+          "fromStatus": {
+            "statusId": 112110246,
+            "statusName": "string",
+            "statusCategory": "IN_PROGRESS"
+          },
+          "toStatus": {
+            "statusId": 1823704159,
+            "statusName": "string",
+            "statusCategory": "DONE"
+          }
+        },
+        {
+          "ruleId": 909746387,
+          "projectId": 1051692369,
+          "fromStatus": {
+            "statusId": 453087654,
+            "statusName": "string",
+            "statusCategory": "TO_DO"
+          },
+          "toStatus": {
+            "statusId": 246855764,
+            "statusName": "string",
+            "statusCategory": "IN_PROGRESS"
+          }
+        }
+      ]
+order: 1000

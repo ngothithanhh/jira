@@ -1,0 +1,19 @@
+{
+  "$kind": "http-request",
+  "name": "Delete own edge",
+  "order": 6000,
+  "method": "DELETE",
+  "url": "{{base_url}}/projects/{{project_id}}/workflows/rules/{{rule_id}}",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 204',()=>pm.response.to.have.status(204));\n"
+    }
+  ]
+}

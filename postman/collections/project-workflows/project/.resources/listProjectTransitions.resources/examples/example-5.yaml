@@ -1,0 +1,41 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/projects/:projectId/workflows/allowed-transitions?currentStatusId=762590072"
+  method: GET
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+    - key: Accept
+      value: application/json
+  queryParams:
+    currentStatusId: "762590072"
+  pathVariables:
+    - key: projectId
+      value: "762590072"
+      disabled: false
+      description: "(Required) "
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      [
+        {
+          "statusId": 192663039,
+          "statusName": "string",
+          "statusCategory": "TO_DO"
+        },
+        {
+          "statusId": 1331924039,
+          "statusName": "string",
+          "statusCategory": "TO_DO"
+        }
+      ]
+order: 1000

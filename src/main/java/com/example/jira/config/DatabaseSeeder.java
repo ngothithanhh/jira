@@ -57,6 +57,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         Permission deleteIssue = seedPermission(PermissionName.DELETE_ISSUE);
         Permission manageBoard = seedPermission(PermissionName.MANAGE_BOARD);
         Permission manageSprint = seedPermission(PermissionName.MANAGE_SPRINT);
+        Permission manageWorkflow = seedPermission(PermissionName.MANAGE_WORKFLOW);
         seedPermission(PermissionName.CREATE_ISSUE_TYPE);
 
         // Chỉ gán default khi chính role vừa được tạo, không coi tập grant rỗng là dữ liệu thiếu.
@@ -81,6 +82,8 @@ public class DatabaseSeeder implements CommandLineRunner {
             assignPermissionToRole(projectManager, deleteIssue);
             assignPermissionToRole(projectManager, manageBoard);
             assignPermissionToRole(projectManager, manageSprint);
+            // Chỉ role PM mới tạo nhận mặc định; migration cấp một lần cho PM legacy, không phục hồi grant đã gỡ.
+            assignPermissionToRole(projectManager, manageWorkflow);
         }
 
         var scrumMasterSeed = seedRole("SCRUM_MASTER");

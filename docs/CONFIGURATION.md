@@ -13,7 +13,11 @@
 | DELETE | issue-statuses/{id} | Không body | SYSTEM_ADMIN |
 | POST | workflows/rules | fromStatusId,toStatusId | SYSTEM_ADMIN |
 | DELETE | workflows/rules/{id} | Không body | SYSTEM_ADMIN |
-| GET | workflows/allowed-transitions?currentStatusId=... | Các status đích | Đã xác thực |
+| GET | projects/{projectId}/workflows/rules | Rule riêng của project | VIEW_PROJECT |
+| POST | projects/{projectId}/workflows/rules | fromStatusId,toStatusId | MANAGE_WORKFLOW |
+| DELETE | projects/{projectId}/workflows/rules/{ruleId} | Không body | MANAGE_WORKFLOW |
+| GET | projects/{projectId}/workflows/allowed-transitions?currentStatusId=... | Các status đích của project | VIEW_PROJECT |
+| GET | workflows/allowed-transitions?projectId=...&currentStatusId=... | Legacy có scope bắt buộc | VIEW_PROJECT |
 | GET | projects/{projectId}/issue-types | Các loại được gán; boolean tên default | VIEW_PROJECT |
 | POST | projects/{projectId}/issue-types/{typeId}?isDefault=true | Query isDefault tùy chọn, mặc định false | MANAGE_BOARD hoặc UPDATE_PROJECT |
 | PUT | projects/{projectId}/issue-types/{typeId}/default | Không body | Như trên |
@@ -26,6 +30,8 @@ Tên trim 1–50 ký tự. ID là khóa DB nguyên dương. Nguồn và đích w
 Không tự gỡ mapping/rule/lịch sử để xóa status. Không thay loại của issue khi gỡ project type. Thêm/xóa rule không đổi issue hiện tại.
 
 ## Transaction và chạy đồng thời
+
+Workflow hiện tách theo project; `/workflows/rules` chỉ là mẫu cho project mới. Migration017 sao chép mẫu cho project cũ và thêm MANAGE_WORKFLOW cho PM một lần. Đọc [chi tiết workflow dự án](PROJECT_WORKFLOWS.md) về API, khóa project, audit, backup và giới hạn rollback. Project rỗng quy tắc không fallback về mẫu.
 
 Project type mutations khóa projects theo projectId, refresh project và membership người gọi rồi kiểm lại quyền. Tìm target trước sửa default; flush toàn bộ cờ false trước ghi một true. Gán isDefault=true cũng dùng cùng luồng. Lỗi sau clear/insert rollback cả transaction.
 

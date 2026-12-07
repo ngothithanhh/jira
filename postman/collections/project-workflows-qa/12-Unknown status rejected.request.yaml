@@ -1,0 +1,23 @@
+{
+  "$kind": "http-request",
+  "name": "Unknown status rejected",
+  "order": 12000,
+  "method": "POST",
+  "url": "{{base_url}}/projects/{{project_id}}/workflows/rules",
+  "scripts": [
+    {
+      "type": "beforeRequest",
+      "language": "text/javascript",
+      "code": "if(pm.variables.get('base_url')!=='http://127.0.0.1:8086/api'){pm.execution.skipRequest();throw Error('Loopback QA required');}"
+    },
+    {
+      "type": "afterResponse",
+      "language": "text/javascript",
+      "code": "pm.test('HTTP 404',()=>pm.response.to.have.status(404));\n"
+    }
+  ],
+  "body": {
+    "type": "json",
+    "content": "{\"fromStatusId\":{{from_id}},\"toStatusId\":2147483647}"
+  }
+}

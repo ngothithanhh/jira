@@ -48,6 +48,7 @@ public class ProjectServiceImpl implements ProjectService {
     private final com.example.jira.repository.UserRoleRepository roles;
     private final com.example.jira.repository.ProjectMemberRepository members;
     private final jakarta.persistence.EntityManager entityManager;
+    private final com.example.jira.repository.ProjectWorkflowRuleRepository workflowRules;
 
     /** User đang hoạt động tự tạo dự án; lead lấy từ JWT, ghi project và membership PROJECT_MANAGER cùng transaction. */
     @Override
@@ -99,6 +100,8 @@ public class ProjectServiceImpl implements ProjectService {
         membership.setId(new com.example.jira.entity.ProjectMemberId(project.getProjectId(),userId));
         membership.setProject(project);membership.setUser(user);membership.setRole(manager);membership.setAssignedAt(LocalDateTime.now());
         members.saveAndFlush(membership);
+        // Project mới nhận bản sao mẫu tại một thời điểm; lỗi sao chép rollback cả project/membership, không đọc mẫu khi chuyển issue.
+        workflowRules.copyTemplate(project.getProjectId());
         auditLogService.logAction("CREATE_PROJECT",EntityType.PROJECT,project.getProjectId(),"Tạo dự án: "+key);
         var result=projectMapper.toResponse(project);
         attachCounts(List.of(result));

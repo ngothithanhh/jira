@@ -38,7 +38,7 @@ class IssueRegressionTest {
     @Mock ProjectMemberRepository members;
     @Mock IssueTransitionRepository transitions;
     @Mock NotificationService notifications;
-    @Mock WorkflowRuleRepository workflow;
+    @Mock ProjectWorkflowRuleRepository workflow;
     @Mock com.example.jira.service.AuditLogService audit;
     @InjectMocks IssueServiceImpl service;
     @BeforeEach void identifyCaller() {
@@ -139,7 +139,7 @@ class IssueRegressionTest {
         when(issues.findById(5)).thenReturn(Optional.of(issue));
         when(security.hasPermission(10, PermissionName.EDIT_ISSUE)).thenReturn(true);
         when(statuses.findById(2)).thenReturn(Optional.of(next));
-        when(workflow.existsByFromStatus_StatusIdAndToStatus_StatusId(1, 2)).thenReturn(true);
+        when(workflow.existsByProject_ProjectIdAndFromStatus_StatusIdAndToStatus_StatusId(10, 1, 2)).thenReturn(true);
         when(users.findById(1)).thenReturn(Optional.of(Fixtures.user(1)));
         when(issues.save(issue)).thenReturn(issue);
         service.changeIssueStatus(5, 2);

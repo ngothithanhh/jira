@@ -1,0 +1,11 @@
+$kind: collection
+description: Global /workflows/rules remains the template for NEW projects only. Existing projects receive a migration snapshot. Issue/board transitions enforce only project_workflow_rules.
+variables:
+  baseUrl: http://127.0.0.1:8086/api
+  bearerToken: ""
+auth:
+  - id: 4797e1c7-7c65-476c-832b-e74064775216
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{bearerToken}}"

@@ -60,6 +60,7 @@ class ApiRegressionTest {
     @MockBean PermissionService permissions;
     @MockBean RolePermissionService grants;
     @MockBean WorkflowRuleService workflows;
+    @MockBean com.example.jira.service.impl.ProjectWorkflowService projectWorkflows;
     @MockBean BoardService boards;
     @MockBean SprintService sprints;
     @MockBean NotificationService notifications;
@@ -491,8 +492,8 @@ class ApiRegressionTest {
     }
     // Trạng thái nguồn của workflow lấy từ query, không dùng mặc định ngầm.
     @Test void allowedTransitionRouteUsesSourceId() throws Exception {
-        mvc.perform(get("/api/workflows/allowed-transitions?currentStatusId=1").header("Authorization", bearer())).andExpect(status().isOk());
-        verify(workflows).getAllowedNextStatuses(1);
+        mvc.perform(get("/api/workflows/allowed-transitions?currentStatusId=1&projectId=10").header("Authorization", bearer())).andExpect(status().isOk());
+        verify(projectWorkflows).allowed(10,1);
     }
     // Các route chi tiết dùng đúng ID trong path.
     @Test void detailRoutesPreserveResourceIds() throws Exception {
